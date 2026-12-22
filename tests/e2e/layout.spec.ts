@@ -84,6 +84,7 @@ test.describe("版面、無障礙與截圖", () => {
       await check(page, id("find"));
       await page.goto(`${L}?near=zhongzheng&needs=outlets,wifi,quiet,calls,long_stay&stay=240`);
       await expect(page.getByTestId("pick")).toHaveCount(3);
+      await map(page);
       await check(page, id("results"));
       await page.getByTestId("conditions").locator("summary").click();
       await check(page, id("results-open"));
