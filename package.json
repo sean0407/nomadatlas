@@ -1,0 +1,49 @@
+{
+  "name": "nomadatlas",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "assets": "tsx scripts/build-assets.ts",
+    "predev": "npm run assets",
+    "dev": "next dev",
+    "prebuild": "npm run assets",
+    "build": "next build",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p worker",
+    "check:copy": "tsx scripts/check-copy.ts",
+    "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "test:e2e": "playwright test",
+    "data:import": "tsx scripts/import-overture.ts",
+    "db": "tsx scripts/db.ts",
+    "admin": "tsx scripts/admin.ts",
+    "setup": "bash scripts/setup-cloud.sh",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "maplibre-gl": "^6.23.1",
+    "next": "16.5.3",
+    "postgres": "^4.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "pmtiles": "^4.5.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

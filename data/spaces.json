@@ -1,0 +1,520 @@
+{
+ "operators": {
+  "happ": {
+   "zh": "小樹屋",
+   "en": "Happ. Little Tree House",
+   "url": "https://thehapp.com/space/result",
+   "source": "https://thehapp.com/faq",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": false,
+   "minMinutes": 60,
+   "stepMinutes": 30,
+   "how": "online"
+  },
+  "justco": {
+   "zh": "JustCo",
+   "en": "JustCo",
+   "url": "https://www.justcoglobal.com/zh-hant-tw/solutions/meeting-rooms/",
+   "source": "https://www.justcoglobal.com/zh-hant-tw/solutions/meeting-rooms/",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": true,
+   "minMinutes": null,
+   "stepMinutes": null,
+   "how": "online"
+  },
+  "tec": {
+   "zh": "德事商務中心",
+   "en": "The Executive Centre",
+   "url": "https://www.executivecentre.com/en-tw/locations/taipei/meeting-conference-rooms-in-taipei/",
+   "source": "https://www.executivecentre.com/en-tw/locations/taipei/meeting-conference-rooms-in-taipei/",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": true,
+   "minMinutes": null,
+   "stepMinutes": null,
+   "how": "online"
+  },
+  "storeasy": {
+   "zh": "收多易",
+   "en": "Storeasy",
+   "url": "https://cws.storeasy.com.tw/office-conference-room-rental",
+   "source": "https://cws.storeasy.com.tw/office-conference-room-rental",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": true,
+   "minMinutes": 60,
+   "stepMinutes": 30,
+   "how": "online"
+  },
+  "clbc": {
+   "zh": "CLBC",
+   "en": "CLBC",
+   "url": "https://clbc.tw/clbc%e5%a4%a7%e5%ae%89%e6%9c%ac%e9%a4%a8%e5%88%a5%e9%a4%a8-%e5%8f%b0%e5%8c%97%e5%a4%a7%e5%ae%89%e5%8d%80/",
+   "source": "https://clbc.tw/clbc%e5%a4%a7%e5%ae%89%e6%9c%ac%e9%a4%a8%e5%88%a5%e9%a4%a8-%e5%8f%b0%e5%8c%97%e5%a4%a7%e5%ae%89%e5%8d%80/",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": false,
+   "minMinutes": null,
+   "stepMinutes": null,
+   "how": "contact"
+  },
+  "hourjungle": {
+   "zh": "Hour Jungle",
+   "en": "Hour Jungle",
+   "url": "https://www.hourjungle.com/office-meetingroom-pricelist/",
+   "source": "https://www.hourjungle.com/office-meetingroom-pricelist/",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": true,
+   "minMinutes": null,
+   "stepMinutes": null,
+   "how": "online"
+  },
+  "t1921": {
+   "zh": "1921 共同工作空間",
+   "en": "1921 coworking space",
+   "url": "http://www.1921.com.tw/products/index.php?title_id=8781",
+   "source": "http://www.1921.com.tw/products/index.php?title_id=8781",
+   "checked": "2026-12-23",
+   "room": true,
+   "seat": true,
+   "minMinutes": null,
+   "stepMinutes": null,
+   "how": "online"
+  }
+ },
+ "spaces": [
+  {
+   "id": "247c02d9-940b-4e02-a2a7-09b35556085d",
+   "operator": "happ",
+   "name": "小樹屋 蒲公英分館",
+   "nameEn": "Happ. Little Tree House 蒲公英",
+   "address": "復興北路150號",
+   "district": "zhongshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "61fb9b9b-e28a-4bc2-a560-1a40a7ac2a48",
+   "operator": "happ",
+   "name": "小樹屋 香杉分館",
+   "nameEn": "Happ. Little Tree House 香杉",
+   "address": "民權西路56號",
+   "district": "zhongshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "33017799-fb28-4b95-864c-1505ab3095cd",
+   "operator": "happ",
+   "name": "小樹屋 木荷分館",
+   "nameEn": "Happ. Little Tree House 木荷",
+   "address": "和平東路一段8號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "3e921722-a878-4cd4-a48b-151e33365390",
+   "operator": "happ",
+   "name": "小樹屋 南洋杉分館",
+   "nameEn": "Happ. Little Tree House 南洋杉",
+   "address": "南京東路五段168號",
+   "district": "songshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "c444a3ee-19fa-4a5f-970f-8d760e7a6d0d",
+   "operator": "happ",
+   "name": "小樹屋 巒大杉分館",
+   "nameEn": "Happ. Little Tree House 巒大杉",
+   "address": "民生東路二段90巷4號",
+   "district": "zhongshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "2c3ba7fd-e56e-4156-b71f-317f8cf7696a",
+   "operator": "happ",
+   "name": "小樹屋 決明分館",
+   "nameEn": "Happ. Little Tree House 決明",
+   "address": "復興南路一段126巷1號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "6a058068-bf8a-4a88-a56b-11bc211f815e",
+   "operator": "happ",
+   "name": "小樹屋 天南星分館",
+   "nameEn": "Happ. Little Tree House 天南星",
+   "address": "南京東路三段258號",
+   "district": "songshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "7e824bb6-aa38-4ba6-a403-1d66b611f7ca",
+   "operator": "happ",
+   "name": "小樹屋 越椒分館",
+   "nameEn": "Happ. Little Tree House 越椒",
+   "address": "信義路四段401號",
+   "district": "xinyi",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "9df0a044-f085-4a1e-ba19-983abb2cb909",
+   "operator": "happ",
+   "name": "小樹屋 杜鵑分館",
+   "nameEn": "Happ. Little Tree House 杜鵑",
+   "address": "羅斯福路三段300號",
+   "district": "zhongzheng",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "dcd5a892-5ecc-4d92-bf8a-86e71c039571",
+   "operator": "happ",
+   "name": "小樹屋 白梅分館",
+   "nameEn": "Happ. Little Tree House 白梅",
+   "address": "忠孝東路四段295號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "fc9d6a12-f081-45bd-843b-69df724f4a63",
+   "operator": "happ",
+   "name": "小樹屋 澤米芋分館",
+   "nameEn": "Happ. Little Tree House 澤米芋",
+   "address": "承德路一段35號",
+   "district": "datong",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "88cd8746-a84f-4a1b-9069-fae3704e38f6",
+   "operator": "happ",
+   "name": "小樹屋 忠孝西路",
+   "nameEn": "Happ. Little Tree House 忠孝西路",
+   "address": "忠孝西路一段7號",
+   "district": "zhongzheng",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "f65ac86f-40a7-4672-bc27-b94b13133b7d",
+   "operator": "happ",
+   "name": "小樹屋 四季春分館",
+   "nameEn": "Happ. Little Tree House 四季春",
+   "address": "信義路二段222號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "28a96be3-a416-4b56-a9ac-c6f6f38bcf2c",
+   "operator": "happ",
+   "name": "小樹屋 流蘇分館",
+   "nameEn": "Happ. Little Tree House 流蘇",
+   "address": "復興南路二段65號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "35933bb5-f9c7-4bca-9f02-d54617467ba2",
+   "operator": "happ",
+   "name": "小樹屋 牡丹分館",
+   "nameEn": "Happ. Little Tree House 牡丹",
+   "address": "羅斯福路三段125號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "bc6ae710-7f9d-4e53-bdbf-b5246c9991fa",
+   "operator": "happ",
+   "name": "小樹屋 欒樹分館",
+   "nameEn": "Happ. Little Tree House 欒樹",
+   "address": "慶城街6-1號",
+   "district": "songshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "d22b1f2b-33aa-45ef-b3c5-036f3531d78d",
+   "operator": "happ",
+   "name": "小樹屋 胡桃分館",
+   "nameEn": "Happ. Little Tree House 胡桃",
+   "address": "復興南路一段259號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "4bab0756-5ed5-47a3-8643-205a99114800",
+   "operator": "happ",
+   "name": "小樹屋 花椒分館",
+   "nameEn": "Happ. Little Tree House 花椒",
+   "address": "信義路四段341號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "7b79079f-98f4-4ead-b65f-c0df30d07912",
+   "operator": "happ",
+   "name": "小樹屋 柳杉分館",
+   "nameEn": "Happ. Little Tree House 柳杉",
+   "address": "中正路235巷26號",
+   "district": "shilin",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "40bd0881-ccc5-4058-8444-335f96438e54",
+   "operator": "happ",
+   "name": "小樹屋 禾雀分館",
+   "nameEn": "Happ. Little Tree House 禾雀",
+   "address": "復興北路1號",
+   "district": "songshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "6ba6b8a8-9765-4886-95dd-7ea4d356392b",
+   "operator": "happ",
+   "name": "小樹屋 烏來柯分館",
+   "nameEn": "Happ. Little Tree House 烏來柯",
+   "address": "復興南路二段200號",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "9d089aab-8831-421c-9c18-56dd1bc92891",
+   "operator": "happ",
+   "name": "小樹屋 檸檬分館",
+   "nameEn": "Happ. Little Tree House 檸檬",
+   "address": "長安東路二段52號",
+   "district": "zhongshan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "fd4addf7-4871-4dbf-9e43-0314de9f4dbe",
+   "operator": "happ",
+   "name": "小樹屋 木棉分館",
+   "nameEn": "Happ. Little Tree House 木棉",
+   "address": "紹興北街3號",
+   "district": "zhongzheng",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "899fa750-048e-44df-9bc5-3790f05d3898",
+   "operator": "justco",
+   "name": "JustCo 基隆路一段206號",
+   "nameEn": "JustCo Keelung Road",
+   "address": "基隆路一段206號",
+   "district": "xinyi",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "557cfe68-a9cd-4a3d-98ce-d8719b846d23",
+   "operator": "justco",
+   "name": "JustCo 民生東路三段156號",
+   "nameEn": "JustCo 156 Minsheng East Road",
+   "address": "民生東路三段156號",
+   "district": "songshan",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "1d74a74a-8e0e-45a8-bb2b-67eba00616db",
+   "operator": "justco",
+   "name": "JustCo 民生東路三段2號",
+   "nameEn": "JustCo 2 Minsheng East Road",
+   "address": "民生東路三段2號",
+   "district": "zhongshan",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "fe2bd666-d4fb-4809-9726-454b32494d65",
+   "operator": "tec",
+   "name": "德事商務中心 南山廣場",
+   "nameEn": "The Executive Centre Nanshan Plaza",
+   "address": "松仁路100號34樓",
+   "district": "xinyi",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "2d319bd2-b7df-4781-88e0-d942bc1cf8ba",
+   "operator": "tec",
+   "name": "德事商務中心 台北101",
+   "nameEn": "The Executive Centre Taipei 101",
+   "address": "信義路五段7號",
+   "district": "xinyi",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "20536f72-170d-4b5c-a7be-f91258fbe8c9",
+   "operator": "tec",
+   "name": "德事商務中心 遠企",
+   "nameEn": "The Executive Centre Far Eastern Plaza",
+   "address": "敦化南路二段207號16樓",
+   "district": "daan",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "6ce0d02a-39e6-4dd0-8172-70c5ed2c502c",
+   "operator": "tec",
+   "name": "德事商務中心 內湖",
+   "nameEn": "The Executive Centre Neihu",
+   "address": "洲子街55號",
+   "district": "neihu",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "e83cf379-c9f7-40ce-9033-6af65f1cdb8e",
+   "operator": "storeasy",
+   "name": "收多易共享會議室 士林劍潭",
+   "nameEn": "Storeasy meeting room Shilin Jiantan",
+   "address": "承德路四段179巷7號",
+   "district": "shilin",
+   "room": true,
+   "seat": false,
+   "hours": {
+    "weekday": {
+     "open": "10:00",
+     "close": "19:00"
+    },
+    "weekend": {
+     "open": "10:00",
+     "close": "19:00"
+    }
+   }
+  },
+  {
+   "id": "ee8e8ef1-8786-4860-9139-14fe04059afb",
+   "operator": "storeasy",
+   "name": "收多易共享會議室 南港興華",
+   "nameEn": "Storeasy meeting room Nangang",
+   "address": "南港路二段20巷5號",
+   "district": "nangang",
+   "room": true,
+   "seat": false,
+   "hours": {
+    "weekday": {
+     "open": "10:00",
+     "close": "19:00"
+    },
+    "weekend": {
+     "open": "10:00",
+     "close": "19:00"
+    }
+   }
+  },
+  {
+   "id": "97897672-aeea-4c8c-9d05-1efb3fd9c441",
+   "operator": "storeasy",
+   "name": "收多易共同工作空間 逸仙",
+   "nameEn": "Storeasy coworking Yixian",
+   "address": "逸仙路26巷7號",
+   "district": "xinyi",
+   "room": false,
+   "seat": true,
+   "hours": {
+    "weekday": {
+     "open": "09:00",
+     "close": "21:00"
+    },
+    "weekend": {
+     "open": "09:00",
+     "close": "21:00"
+    }
+   }
+  },
+  {
+   "id": "b987e2bf-4900-4777-aeb9-07f89edd0b71",
+   "operator": "clbc",
+   "name": "CLBC 大安",
+   "nameEn": "CLBC Da’an",
+   "address": "復興南路一段293號3樓",
+   "district": "daan",
+   "room": true,
+   "seat": false,
+   "hours": null
+  },
+  {
+   "id": "b87cbe04-fe9f-41d4-9fe4-68c77b2a7eac",
+   "operator": "hourjungle",
+   "name": "Hour Jungle 信義安和",
+   "nameEn": "Hour Jungle Xinyi Anhe",
+   "address": "信義路四段170號3樓",
+   "district": "daan",
+   "room": true,
+   "seat": true,
+   "hours": null
+  },
+  {
+   "id": "b4310e23-a78e-476a-9fb0-0abd788a2ece",
+   "operator": "t1921",
+   "name": "1921 共同工作空間",
+   "nameEn": "1921 coworking space",
+   "address": "雙城街19巷21號8樓",
+   "district": "zhongshan",
+   "room": true,
+   "seat": true,
+   "hours": null
+  }
+ ],
+ "skip": [
+  "59965150-d841-4c8b-81d7-495589d931e3",
+  "a7eba732-1eac-492d-a30b-d6638da6477e",
+  "7ed2ea1d-4299-4fc5-a702-e10276e93d48",
+  "f96ad334-3157-44dd-8469-86b42fcde763",
+  "355422d0-43c9-45fa-a7c0-91c57f0487fc"
+ ]
+}

@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+.wrangler/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.dev.vars*
+.neon
+test-results/
+playwright-report/
+.DS_Store
+# 建置時由 scripts/build-assets.ts 產生
+public/data/
+public/vendor/
+
+backups/
+tests/.generated/
+screenshots/
+public/_headers

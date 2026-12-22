@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nomadatlas",
+  "main": "worker/index.ts",
+  "tsconfig": "worker/tsconfig.json",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // 只有這些網址會執行 Worker；其他都是靜態檔，不花運算額度
+    "run_worker_first": ["/", "/api/*", "/en/place", "/en/place/", "/zh-tw/place", "/zh-tw/place/"]
+  },
+  // id 由 scripts/setup-cloud.sh 建立後填入。這只是編號，不是密碼；連線密碼只存在 Cloudflare
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/nomadatlas_test"
+    }
+  ],
+  // 每個來源每 60 秒最多幾次。計數在 Cloudflare，不經過也不寫進我們的資料庫
+  "ratelimits": [
+    { "name": "LIMIT_READ", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_WRITE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMIT_JOIN", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
+    { "name": "LIMIT_COUNT", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // 只留錯誤訊息，不記錄每一次請求（請求記錄會含有 IP）
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}
