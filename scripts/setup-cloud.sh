@@ -10,7 +10,7 @@ echo "1/4 登入 Neon（資料庫，免費方案）"
 $NEON me >/dev/null 2>&1 || $NEON auth
 
 echo "2/4 登入 Cloudflare（網站，免費方案）"
-npx wrangler whoami 2>/dev/null | grep -q "Account ID" || npx wrangler login
+npx wrangler whoami --json >/dev/null 2>&1 || npx wrangler login
 
 echo "3/4 建立資料庫，寫入地點清單"
 if [ ! -f .neon ]; then

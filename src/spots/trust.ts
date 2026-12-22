@@ -7,6 +7,8 @@ export interface Report {
   answer: boolean;
   onSite: boolean;
   at: Date;
+  /** 幾個人這樣回答；沒寫就是一個人 */
+  n?: number;
 }
 
 export type FactStatus = "confirmed" | "mentioned" | "stale" | "conflict";
@@ -42,9 +44,15 @@ export function factFor(reports: readonly Report[], now: Date): Fact | undefined
   const tier = pool.filter((r) => r.onSite === onSite);
   const fresh = recent.length ? tier : [];
   const used = fresh.length ? fresh : tier;
-  const yes = used.filter((r) => r.answer).length;
-  const no = used.length - yes;
-  const last = new Date(Math.max(...used.map((r) => r.at.getTime()))).toISOString();
+  let yes = 0;
+  let no = 0;
+  let at = 0;
+  for (const r of used) {
+    if (r.answer) yes += r.n ?? 1;
+    else no += r.n ?? 1;
+    at = Math.max(at, r.at.getTime());
+  }
+  const last = new Date(at).toISOString();
   const old = !fresh.length;
   if (yes && no) return { status: "conflict", answer: null, yes, no, onSite, last, old };
   return { status: old ? "stale" : onSite ? "confirmed" : "mentioned", answer: yes > 0, yes, no, onSite, last, old };
@@ -52,7 +60,11 @@ export function factFor(reports: readonly Report[], now: Date): Fact | undefined
 
 export function factsFor(reports: readonly Report[], now: Date): Facts {
   const by = new Map<Question, Report[]>();
-  for (const r of reports) by.set(r.question, [...(by.get(r.question) ?? []), r]);
+  for (const r of reports) {
+    const same = by.get(r.question);
+    if (same) same.push(r);
+    else by.set(r.question, [r]);
+  }
   const out: Facts = {};
   for (const [q, rs] of by) {
     const f = factFor(rs, now);

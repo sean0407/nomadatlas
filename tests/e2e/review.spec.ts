@@ -40,6 +40,7 @@ test("管理者用命令列隱藏地點，下一次打開就看不到", async ({
   await expect(page.getByTestId("place-missing")).toBeVisible();
   expect(await hidden()).toBe(true);
   await runAdmin(sql, ["unhide", "spot", spotId(n)], { site: "", now: new Date() });
+  expect(await hidden()).toBe(false);
   await page.reload();
   await expect(page.getByTestId("spot-name")).toBeVisible();
   await ctx.close();
@@ -207,5 +208,48 @@ test("第二個邀請連結存不進瀏覽器時，用的是新的邀請碼", as
   const sent = page.waitForRequest("**/api/join");
   await page.getByTestId("join-submit").click();
   expect((await sent).postDataJSON().code).toBe(second);
+  await ctx.close();
+});
+
+test("換一批後焦點移到標題，之後不會自己跳回頂端", async ({ page }) => {
+  await page.goto("/en?near=daan");
+  await expect(page.getByTestId("pick")).toHaveCount(3);
+  await page.getByTestId("more").click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("重新整理後位置不見了，說得出原因", async ({ page }) => {
+  await page.goto("/en?near=me");
+  await expect(page.getByTestId("location-gone")).toBeVisible();
+  await expect(page.getByTestId("results")).toHaveCount(0);
+});
+
+test("用鍵盤瀏覽車站不會馬上跳走，按按鈕才前往", async ({ page, isMobile }) => {
+  test.skip(isMobile, "手機沒有實體鍵盤");
+  await page.goto("/en");
+  const station = page.getByTestId("station");
+  await expect(station).toBeEnabled();
+  await station.focus();
+  await page.keyboard.press("z"); // 用字母跳到車站，不會送出
+  await station.selectOption({ index: 2 });
+  await expect(page.getByTestId("results")).toHaveCount(0);
+  await page.getByTestId("station-go").click();
+  await expect(page.getByTestId("results")).toBeVisible();
+});
+
+test("快速回報連送兩次，仍然可以刪除自己的回答", async ({ browser }, info) => {
+  const ctx = await visitor(browser, info, { at: HERE });
+  const page = await ctx.newPage();
+  await page.goto("/en/report");
+  await page.locator("#search").fill("虛構");
+  await page.getByTestId("search-results").getByRole("button").first().click();
+  for (const answer of ["wifi-yes", "wifi-no"]) {
+    await page.getByTestId(answer).check();
+    await page.getByTestId("answers-submit").click();
+    await expect(page.getByTestId("answers-status")).toContainText("Thanks");
+    await expect(page.getByTestId("answers-remove")).toBeVisible();
+  }
+  await page.getByTestId("answers-remove").click();
+  await expect(page.getByTestId("answers-remove")).toHaveCount(0);
   await ctx.close();
 });

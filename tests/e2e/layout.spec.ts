@@ -43,10 +43,25 @@ async function check(page: Page, name: string) {
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), name).toEqual([]);
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  const canvas = page.locator(".street-map__box canvas");
+  if (await canvas.count()) {
+    const width = (sel: string) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().width));
+    expect(Math.abs((await width(".street-map__box canvas")) - (await width(".street-map__box"))), `${name} 拍照後地圖仍鋪滿`).toBeLessThanOrEqual(2);
+  }
 }
 
 /** 地圖畫好了才拍 */
-const map = (page: Page) => expect(page.getByTestId("street-map")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+const map = async (page: Page) => {
+  await expect(page.getByTestId("street-map")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+  // 地圖要鋪滿整個框，標記都要在框裡
+  await expect.poll(() => page.evaluate(() => {
+    const box = document.querySelector(".street-map__box")!;
+    const b = box.getBoundingClientRect();
+    const c = box.querySelector("canvas")!.getBoundingClientRect();
+    const out = [...box.querySelectorAll(".maplibregl-marker")].map((e) => e.getBoundingClientRect()).filter((r) => r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
+    return { gap: Math.round(b.width - c.width) > 2, outside: out.length };
+  }), "地圖鋪滿、標記在框裡").toEqual({ gap: false, outside: 0 });
+};
 
 test.describe("版面、無障礙與截圖", () => {
   test.skip(({ isMobile }) => isMobile, "這裡自己設定三種寬度，只需要跑一次");

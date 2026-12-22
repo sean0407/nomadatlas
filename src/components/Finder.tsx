@@ -44,6 +44,9 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   const [here, setHere] = useState<Origin | null>(() => lastHere);
   /** 目前這次定位；選了別的位置、上一頁或離開頁面後，晚到的定位結果就不算了 */
   const request = useRef(0);
+  /** 上一頁會換回舊的時間；重建輸入框，畫面才會和網址一致 */
+  const [visit, setVisit] = useState(0);
+  const batch = Math.max(0, Math.floor(Number(params.get("batch"))) || 0);
   const near = useMemo(() => (spots.data ? resolveNear(nearId, spots.data, here) : null), [nearId, spots.data, here]);
   const decision = useMemo(
     () => (near && spots.data && now
@@ -61,13 +64,14 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
       headingRef.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
     }
-  }, [showResults, decision]);
+  }, [showResults, decision, batch]);
 
   useEffect(() => {
     const id = request;
     const cancel = () => {
       id.current++;
       setLocating(false);
+      setVisit((v) => v + 1);
     };
     window.addEventListener("popstate", cancel);
     return () => {
@@ -75,6 +79,10 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
       window.removeEventListener("popstate", cancel);
     };
   }, []);
+
+  /** 用鍵盤選車站時，按方向鍵只是在看選項，按了按鈕才前往 */
+  const [station, setStation] = useState("");
+  const byKey = useRef(false);
 
   const update = (key: "mode" | "at" | "stay" | "needs", value: string) => {
     const p = new URLSearchParams(params);
@@ -92,6 +100,7 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     p.delete("batch");
     moveFocus.current = id != null;
     setProblem(null);
+    setStation("");
     pushSearch(p);
     if (id) countUse(`find_${mode}`);
   };
@@ -129,8 +138,9 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
       {mode === "work" ? null : (
         <div className="field finder__at">
           <label htmlFor="at">{t.form.at}</label>
-          <input id="at" type="time" className="input" defaultValue={at ?? ""} aria-describedby="at-hint" onChange={(e) => update("at", e.target.value)} data-testid="at" />
-          <p className="hint" id="at-hint">{past ? t.form.atPast : t.form.atHint}</p>
+          <input key={visit} id="at" type="time" className="input" defaultValue={at ?? ""} aria-describedby="at-hint" onChange={(e) => update("at", e.target.value)} data-testid="at" />
+          <p className="hint" id="at-hint">{t.form.atHint}</p>
+          {past ? <p className="notice" role="status" data-testid="at-past">{t.form.atPast}</p> : null}
         </div>
       )}
       {mode === "meet" ? null : (
@@ -166,10 +176,10 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   if (showResults) {
     return (
       <Results
-        t={t} locale={locale} headingRef={headingRef} conditions={conditions} decision={decision} near={near} mode={mode} at={past ? null : at}
+        t={t} locale={locale} headingRef={headingRef} conditions={conditions} decision={decision} near={near} mode={mode} at={past ? null : at} past={past}
         needs={mode === "mix" ? needs.filter((q) => q !== "calls") : mode === "meet" ? [] : needs} stay={stay} now={now}
         data={spots.data} live={spots.live} status={spots.status} onChange={() => go(null)}
-        batch={Math.max(0, Math.floor(Number(params.get("batch"))) || 0)}
+        batch={batch}
         onBatch={(n) => {
           const p = new URLSearchParams(params);
           if (n) p.set("batch", String(n));
@@ -197,6 +207,7 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
         </button>
         <p className="hint">{t.form.privacy}</p>
         <p role="status" className={problem ? "notice notice--warn" : "visually-hidden"} data-testid="locate-problem">{problem ? t.form[problem] : ""}</p>
+        {nearId === "me" && !here && !problem && !locating ? <p className="notice" data-testid="location-gone">{t.form.gone}</p> : null}
         {spots.status === "error" ? (
           <p className="notice notice--warn">
             {t.results.error} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button>
@@ -204,10 +215,15 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
         ) : null}
         <div className="field finder__station">
           <label htmlFor="station">{t.form.station}</label>
-          <select id="station" value="" onChange={(e) => e.target.value && go(e.target.value)} data-testid="station" disabled={!names.length}>
-            <option value="">{t.form.stationPick}</option>
-            {names.map((m) => <option key={m.id} value={m.id}>{locale === "en" ? m.en : m.zh}</option>)}
-          </select>
+          <div className="finder__pick">
+            <select id="station" value={station} data-testid="station" disabled={!names.length}
+              onPointerDown={() => { byKey.current = false; }} onKeyDown={(e) => { if (e.key !== "Tab") byKey.current = true; }}
+              onChange={(e) => (byKey.current || !e.target.value ? setStation(e.target.value) : go(e.target.value))}>
+              <option value="">{t.form.stationPick}</option>
+              {names.map((m) => <option key={m.id} value={m.id}>{locale === "en" ? m.en : m.zh}</option>)}
+            </select>
+            {station ? <button type="button" className="button button--primary" onClick={() => go(station)} data-testid="station-go">{t.form.stationGo}</button> : null}
+          </div>
         </div>
         <fieldset>
           <legend>{t.form.district}</legend>
@@ -222,9 +238,9 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   );
 }
 
-function Results({ t, locale, headingRef, conditions, decision, near, mode, at, needs, stay, now, data, live, status, batch, onBatch, onChange }: {
+function Results({ t, locale, headingRef, conditions, decision, near, mode, at, past, needs, stay, now, data, live, status, batch, onBatch, onChange }: {
   t: Copy; locale: Locale; headingRef: React.RefObject<HTMLHeadingElement | null>; conditions: React.ReactNode;
-  decision: Decision | null; near: Near | null; mode: Mode; at: string | null; needs: Question[]; stay: Stay; now: number; data: SpotsData | null; live: boolean;
+  decision: Decision | null; near: Near | null; mode: Mode; at: string | null; past: boolean; needs: Question[]; stay: Stay; now: number; data: SpotsData | null; live: boolean;
   status: "loading" | "error" | "ready"; batch: number; onBatch: (n: number) => void; onChange: () => void;
 }) {
   const want = mode === "meet" ? [] : effectiveNeeds(needs, stay);
@@ -254,19 +270,20 @@ function Results({ t, locale, headingRef, conditions, decision, near, mode, at, 
         </summary>
         {conditions}
       </details>
+      {past ? <p className="notice" role="status">{t.form.atPast}</p> : null}
       {status === "loading" && !options ? <p role="status">{t.results.loading}</p> : null}
       {status === "error" ? (
         <p className="notice notice--warn" role="alert">
           {t.results.error} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button>
         </p>
       ) : null}
-      {status === "ready" && !live ? <p className="notice notice--warn" role="status" data-testid="live-down">{t.results.liveDown}</p> : null}
+      {status === "ready" && !live ? <p className="notice notice--warn" role="status" data-testid="live-down">{t.results.liveDown} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button></p> : null}
       {options && !shown.length ? <p className="notice">{options.length ? t.results.end : t.results.empty}</p> : null}
       {nothing ? (
         <p className="notice" data-testid="none-confirmed">{places.some((s) => (want.length ? want : QUESTIONS).some((q) => s.facts[q])) ? t.results.noneMatch : want.length === 0 || batch > 0 ? t.results.noneConfirmedAny : inDistrict ? t.results.noneConfirmedDistrict : t.results.noneConfirmed}</p>
       ) : null}
       {live && decision && !decision.hasCalls && decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-calls">{t.results.noCalls}</p> : null}
-      {decision && !decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-rooms">{t.results.noRooms}</p> : null}
+      {decision && !decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-rooms">{decision.roomsClosed ? t.results.roomsClosed : t.results.noRooms}</p> : null}
       {near && data && shown.length ? (
         <div className="results__body">
           <div>

@@ -19,7 +19,8 @@ interface Props {
   answered: boolean;
   /** 快速回報頁已經有剛拿到的位置，不必再問一次 */
   position?: Located | null;
-  onSaved: () => void;
+  /** has：這個瀏覽器在這裡還有沒有回答 */
+  onSaved: (has: boolean) => void;
 }
 
 export function Answers({ locale, spotId, answered, position, onSaved }: Props) {
@@ -51,7 +52,7 @@ export function Answers({ locale, spotId, answered, position, onSaved }: Props) 
     setAnswers({});
     markSpotsStale();
     countUse("report");
-    onSaved();
+    onSaved(true);
   };
   const remove = async () => {
     setBusy(true);
@@ -61,7 +62,7 @@ export function Answers({ locale, spotId, answered, position, onSaved }: Props) 
     if (!r.ok) return setMessage({ ok: false, text: t.mine.failed });
     setMessage({ ok: true, text: t.ask.removed });
     markSpotsStale();
-    onSaved();
+    onSaved(false);
   };
 
   return (

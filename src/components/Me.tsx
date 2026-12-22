@@ -74,7 +74,7 @@ export function Me({ locale }: { locale: Locale }) {
             {me.list.map((i) => (
               <li key={i.spotId}>
                 <div>
-                  {i.available ? <Link href={`/${locale}/place?id=${i.spotId}`}>{i.name}</Link> : <strong>{i.name}</strong>}
+                  {i.available ? <Link prefetch={false} href={`/${locale}/place?id=${i.spotId}`}>{i.name}</Link> : <strong>{i.name}</strong>}
                   {i.tip ? <span>{i.tip}</span> : null}
                   <span className="hint">{i.hidden ? t.me.hidden : !i.available ? t.mine.gone : i.thanks ? t.intro.thanks(i.thanks) : ""}</span>
                 </div>
@@ -87,7 +87,7 @@ export function Me({ locale }: { locale: Locale }) {
       {me.hidden ? null : (
         <section aria-labelledby="find">
           <h2 id="find">{t.me.find}</h2>
-          <SearchPlaces locale={locale} label={t.me.search} item={(s, name) => <Link href={`/${locale}/place?id=${s.id}#introduce`}>{name}</Link>} />
+          <SearchPlaces locale={locale} label={t.me.search} item={(s, name) => <Link prefetch={false} href={`/${locale}/place?id=${s.id}#introduce`}>{name}</Link>} />
         </section>
       )}
       <section aria-labelledby="danger">

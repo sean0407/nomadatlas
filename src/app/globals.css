@@ -204,6 +204,11 @@ select {
     padding: 0.5rem 1rem;
     gap: 0.35rem 1rem;
   }
+  /* 語言切換和品牌同一行，選單自己一行 */
+  .site-nav {
+    order: 1;
+    width: 100%;
+  }
   .site-nav ul {
     gap: 0.25rem 0.85rem;
     font-size: var(--step--1);

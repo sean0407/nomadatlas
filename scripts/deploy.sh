@@ -10,10 +10,12 @@ commit=$(git rev-parse HEAD)
 result=$(gh run list --workflow ci.yml --commit "$commit" --limit 1 --json conclusion --jq '.[0].conclusion // "還沒有結果"')
 [ "$result" = "success" ] || { echo "GitHub 線上測試還沒通過（$result）"; exit 1; }
 
+npm run -s db -- status
+
 SITE_URL=$(node -p 'require("./site.json").url')
 export SITE_URL
 npm run build
 npx wrangler deploy --message "$(git rev-parse --short HEAD)"
 
 echo "檢查線上版本：$SITE_URL"
-npx tsx scripts/check-live.ts "$SITE_URL"
+npx tsx scripts/check-live.ts "$SITE_URL" || { echo "新版本已經在線上，但檢查沒有通過。要退回上一版：npx wrangler rollback"; exit 1; }

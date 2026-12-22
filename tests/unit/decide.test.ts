@@ -28,6 +28,9 @@ describe("會議時間", () => {
     expect(minutesUntil("12:00", NOW)).toBe(0);
     expect(minutesUntil("11:59", NOW)).toBe("past");
     expect(minutesUntil("00:30", new Date("2026-12-22T15:00:00Z"))).toBe(90); // 台北 23:00
+    // 今天稍後的時間，離現在超過 12 小時也算今天
+    expect(minutesUntil("21:00", new Date("2026-12-22T00:30:00Z"))).toBe(750); // 台北 08:30
+    expect(minutesUntil("23:30", new Date("2026-12-21T16:10:00Z"))).toBe(1400); // 台北 00:10
   });
   it("出發時間＝會議時間－走路－預留", () => {
     expect(leaveAt("15:00", 5)).toBe("14:45");
@@ -46,7 +49,7 @@ describe("工作，中間要開會", () => {
   });
   it("沒有人說可以視訊、也沒有會議室時，說得出來，不硬湊", () => {
     const d = run([cafe(1, 100)], { at: "15:00" });
-    expect(d).toEqual({ options: [], hasCalls: false, hasRooms: false });
+    expect(d).toEqual({ options: [], hasCalls: false, hasRooms: false, roomsClosed: false });
   });
   it.each<[string, Partial<Fact>]>([["過期", { status: "stale" }], ["說法不一", { status: "conflict", answer: null }], ["有人說不行", { answer: false }]])("%s的「可以視訊」不拿來推薦開會", (_n, f) => {
     expect(run([cafe(1, 100, { facts: { calls: fact(f) } })]).hasCalls).toBe(false);
@@ -67,6 +70,18 @@ describe("工作，中間要開會", () => {
     expect(show(run([cafe(1, 0), room(10, RULES.splitMaxMeters + 50)]))).toEqual(["room:10"]);
     expect(show(run([cafe(1, 0), room(10, RULES.splitMaxMeters - 50)]))).toEqual(["split:1>10", "room:10"]);
   });
+  it("出發去開會前就打烊的地方不推薦；待得到出發時間的，不說它太早打烊", () => {
+    const until = (close: string) => ({ hours: { weekday: { open: "08:00", close }, weekend: null } });
+    const all = [cafe(1, 300, until("14:30")), cafe(2, 100, until("17:00")), room(10, 400)];
+    expect(show(run(all, { at: "16:00" }))).toEqual(["split:2>10", "room:10"]);
+    const short = run([cafe(1, 300, until("13:30")), room(10, 400)], { at: "13:30", stay: 120 }).options[0]!;
+    expect(short).toMatchObject({ kind: "split", pick: { closesEarly: false } });
+  });
+  it("可以開視訊、但開會那時已經打烊的地方不推薦", () => {
+    const shuts = cafe(1, 100, { facts: { calls: fact() }, hours: { weekday: { open: "08:00", close: "15:00" }, weekend: null } });
+    expect(run([shuts], { at: "16:00" }).hasCalls).toBe(false);
+    expect(run([shuts], { at: "14:00" }).hasCalls).toBe(true);
+  });
   it("條件比較符合的地方優先，不會因為離會議室近就換成條件差的", () => {
     const needs: Question[] = ["outlets"];
     expect(show(run([cafe(1, 900, { facts: { outlets: fact() } }), cafe(2, 350), room(10, 400)], { needs }))[0]).toBe("split:1>10");
@@ -85,6 +100,16 @@ describe("只要開會", () => {
     expect(show(run([day, room(11, 200)], { mode: "meet", at: "13:00" }))).toEqual(["meet:10", "meet:11"]);
     const night = room(12, 50, "happ", { hours: { weekday: { open: "18:00", close: "22:00" }, weekend: null } });
     expect(show(run([night, room(11, 200)], { mode: "meet" }))).toEqual(["meet:11", "meet:12"]);
+  });
+  it("可以開視訊的地方看開會那時有沒有開，不是看現在", () => {
+    const evening = cafe(1, 100, { facts: { calls: fact() }, hours: { weekday: { open: "15:00", close: "22:00" }, weekend: null } });
+    expect(show(run([evening], { mode: "meet", at: "16:00" }))).toEqual(["calls:1"]);
+    expect(show(run([evening], { mode: "meet" }))).toEqual([]);
+  });
+  it("附近有會議室、只是那個時間都不能訂時，說得出差別", () => {
+    const day = room(10, 100, "happ", { hours: { weekday: { open: "09:00", close: "14:00" }, weekend: null } });
+    expect(run([day], { mode: "meet", at: "20:00" })).toMatchObject({ hasRooms: false, roomsClosed: true });
+    expect(run([], { mode: "meet", at: "20:00" })).toMatchObject({ hasRooms: false, roomsClosed: false });
   });
   it("兩個人在現場回報歇業，就排到最後；一個人回報不影響順序", () => {
     const flagged = (n: number) => ({ ...room(10, 100), issues: [{ kind: "closed" as const, n, last: NOW.toISOString() }] });

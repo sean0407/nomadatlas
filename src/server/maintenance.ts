@@ -20,6 +20,13 @@ export async function migrate(sql: Sql, root = "db"): Promise<string[]> {
   return todo;
 }
 
+/** 還沒套用的結構；部署前用來擋下「程式比資料庫新」 */
+export async function pending(sql: Sql, root = "db"): Promise<string[]> {
+  const [t] = await sql<{ t: string | null }[]>`select to_regclass('public.schema_migrations')::text as t`;
+  const done = new Set(t?.t ? (await sql<{ name: string }[]>`select name from public.schema_migrations`).map((r) => r.name) : []);
+  return files(path.join(root, "migrations")).filter((f) => !done.has(f));
+}
+
 /** 復原最後一次套用的結構。會刪掉那次新增的資料表與內容 */
 export async function rollback(sql: Sql, root = "db"): Promise<string | null> {
   const [last] = await sql<{ name: string }[]>`select name from public.schema_migrations order by name desc limit 1`;
@@ -57,23 +64,30 @@ export async function backup(sql: Sql, now: Date): Promise<Backup> {
 /** 只還原到空的資料庫，不會蓋掉現有內容 */
 export async function restore(sql: Sql, b: Backup): Promise<Record<string, number>> {
   if (b.version !== 1) throw new Error("看不懂這個備份檔的版本");
+  const missing = TABLES.filter((t) => !Array.isArray(b.tables?.[t]));
+  if (missing.length || !Array.isArray(b.migrations)) throw new Error(`備份檔不完整，少了：${missing.join("、") || "結構版本"}`);
   const have = (await sql<{ name: string }[]>`select name from public.schema_migrations order by name`).map((r) => r.name);
   if (have.join() !== b.migrations.join()) throw new Error("資料庫結構和備份時不同，先用同一版程式執行 migrate");
   return (await sql.begin(async (tx) => {
     const out: Record<string, number> = {};
+    // 先鎖住，檢查完到寫入之間不會有別人寫進來
+    for (const t of TABLES) await tx`lock table ${tx(`public.${t}`)} in exclusive mode`;
     for (const t of TABLES) {
       const [{ n }] = await tx<[{ n: number }]>`select count(*)::int as n from ${tx(`public.${t}`)}`;
       if (n) throw new Error(`${t} 裡已經有資料，沒有還原任何東西`);
     }
     for (const t of TABLES) {
-      const rows = b.tables[t] ?? [];
+      const rows = b.tables[t]!;
       for (let i = 0; i < rows.length; i += 500) {
         await tx`insert into ${tx(`public.${t}`)} select * from jsonb_populate_recordset(null::${tx(`public.${t}`)}, ${tx.json(rows.slice(i, i + 500) as never)})`;
       }
       out[t] = rows.length;
       const [seq] = await tx<{ s: string | null }[]>`select case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = ${t} and column_name = 'id' and data_type = 'bigint')
         then pg_get_serial_sequence(${`public.${t}`}, 'id') end as s`;
-      if (seq?.s && rows.length) await tx`select setval(${seq.s}::regclass, (select max(id) from ${tx(`public.${t}`)}))`;
+      if (seq?.s && rows.length) {
+        const [{ next }] = await tx<[{ next: string }]>`select (max(id) + 1)::text as next from ${tx(`public.${t}`)}`;
+        await tx.unsafe(`alter sequence ${seq.s} restart with ${BigInt(next)}`); // 和 setval 不同，失敗時會跟著交易一起復原
+      }
     }
     return out;
   })) as Record<string, number>;

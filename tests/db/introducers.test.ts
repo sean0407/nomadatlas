@@ -254,9 +254,11 @@ describe("管理指令", () => {
 
   it("刪除介紹者要加 --yes", async () => {
     await write(await newIntroducer("虛構甲"));
-    expect((await admin("delete-introducer", "虛構甲"))[0]).toContain("--yes");
+    const id = /--id ([0-9a-f-]{36})$/.exec((await admin("delete-introducer", "虛構甲"))[0]!)![1]!;
+    expect((await admin("delete-introducer", "虛構甲", "--id", spotId(9)))[0]).toContain("會永久刪除"); // 編號不同：只顯示，不刪除
+    expect((await admin("delete-introducer", "虛構甲", "--yes"))[0]).toContain("會永久刪除");
     expect(await count("spot_introducers")).toBe(1);
-    await admin("delete-introducer", "虛構甲", "--yes");
+    await admin("delete-introducer", "虛構甲", "--id", id);
     expect(await count("spot_introducers")).toBe(0);
   });
 
@@ -276,9 +278,41 @@ describe("管理指令", () => {
   });
 
   it("一天的意見有上限，不會灌爆資料庫", async () => {
-    await sql`insert into public.feedback (kind, message, created_at) select 'idea', 'x', ${NOW} from generate_series(1, 300)`;
+    await sql`insert into public.feedback (kind, message, created_at) select 'idea', 'x', ${NOW} from generate_series(1, 99)`;
     const next = (ms: number) => saveFeedback(sql, { kind: "idea", message: "再一則", now: new Date(NOW.getTime() + ms) });
-    expect(await next(1000)).toBe(false);
+    expect((await Promise.all([next(1000), next(1000), next(1000)])).filter(Boolean)).toHaveLength(1); // 同時送也不會超過
+    expect(await saveFeedback(sql, { kind: "privacy", message: "另一類不受影響", now: NOW })).toBe(true);
     expect(await next(DAY + 1000)).toBe(true);
+  });
+});
+
+describe("介紹附帶的回答和一般回報分開", () => {
+  const live = async () => (await fetchSpotLive(sql, SPOT, new Date(NOW.getTime() + 10 * 60_000)))!;
+
+  it("介紹後再一般回報：人數仍是一人；刪除介紹者時介紹的回答一起刪除，一般回報留著可以自己刪", async () => {
+    const { code } = await createInvite(sql, 14, NOW);
+    const joined = await join(sql, { code, nickname: nickname("虛構分開")!, now: NOW });
+    if (typeof joined === "string") throw new Error(joined);
+    const who = (await findIntroducer(sql, joined.token))!;
+    const device = newToken();
+    await introduce(sql, { spotId: SPOT, introducerId: who.id, device, answers: [["wifi", true]], tip: null, hours: undefined, onSite: true, now: NOW });
+    await saveReports(sql, { spotId: SPOT, answers: [["wifi", false]], onSite: true, deviceKey: deviceKey(device, SPOT), now: new Date(NOW.getTime() + 60_000) });
+    expect((await live()).facts.wifi).toMatchObject({ answer: false, yes: 0, no: 1 });
+    expect((await sql`select 1 from public.spot_reports where introduction_id is not null`).length).toBe(1);
+    await deleteIntroducer(sql, who.id);
+    const left = await sql`select answer, introduction_id from public.spot_reports`;
+    expect(left.map((r) => ({ ...r }))).toEqual([{ answer: false, introduction_id: null }]);
+  });
+
+  it("被隱藏的介紹者在現場的回答，不會讓別人回報的問題消失", async () => {
+    await saveIssue(sql, { spotId: SPOT, kind: "closed", onSite: true, deviceKey: deviceKey(newToken(), SPOT), now: NOW });
+    const { code } = await createInvite(sql, 14, NOW);
+    const joined = await join(sql, { code, nickname: nickname("虛構隱藏")!, now: NOW });
+    if (typeof joined === "string") throw new Error(joined);
+    const who = (await findIntroducer(sql, joined.token))!;
+    await introduce(sql, { spotId: SPOT, introducerId: who.id, device: newToken(), answers: [["wifi", true]], tip: null, hours: undefined, onSite: true, now: new Date(NOW.getTime() + 60_000) });
+    expect((await live()).issues).toEqual([]);
+    await sql`update public.spot_introducers set hidden_at = now() where id = ${who.id}`;
+    expect((await live()).issues).toHaveLength(1);
   });
 });

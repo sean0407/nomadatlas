@@ -7,8 +7,8 @@ export const DEVICE_COOKIE = "spots_device";
 export const INTRODUCER_COOKIE = "spots_introducer";
 const YEAR = 365 * 86_400;
 
-/** read 讀取；write 一般寫入；join 用邀請換身分；count 使用次數 */
-export type Limit = "read" | "write" | "join" | "count";
+/** read 讀取；fresh 不用共用的版本、重新查詢；write 一般寫入；join 用邀請換身分；count 使用次數 */
+export type Limit = "read" | "fresh" | "write" | "join" | "count";
 
 export interface Context {
   /** 需要資料庫時才連線 */
@@ -52,15 +52,21 @@ export function device(req: Request): { token: string; setCookie: string | null 
   return { token, setCookie: cookie(req, DEVICE_COOKIE, token) };
 }
 
-/** 別的網站不能替使用者送出寫入（瀏覽器的 POST／DELETE 一定會帶 Origin） */
+/** 同一條網路的 IPv6 位址有非常多個，頻率限制以前 64 位元（一個家用或公司網路）計算 */
+export function network(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail] = ip.toLowerCase().split("::") as [string, string | undefined];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const all = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
+
+/** 別的網站不能替使用者送出寫入。瀏覽器的 POST／DELETE 會帶 Origin；兩個標頭都沒有的不是瀏覽器，沒有 cookie 可以冒用 */
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
-  if (!origin) return req.headers.get("sec-fetch-site") !== "cross-site";
-  try {
-    return new URL(origin).host === new URL(req.url).host;
-  } catch {
-    return false;
-  }
+  if (!origin) return [null, "same-origin"].includes(req.headers.get("sec-fetch-site"));
+  return origin === new URL(req.url).origin;
 }
 
 export async function readBody(req: Request): Promise<Record<string, unknown> | Response> {

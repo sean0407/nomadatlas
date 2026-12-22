@@ -51,10 +51,13 @@ export async function runAdmin(sql: Sql, args: string[], { site, now }: { site: 
       const count = number(args, "--count", 1, 50);
       const days = number(args, "--days", 14, 90);
       const out = [`以下連結各只能用一次，${days} 天後到期。只顯示這一次，請直接複製給對方：`];
-      for (let i = 0; i < count; i++) {
-        const v = await createInvite(sql, days, now);
-        out.push(`#${v.id}  ${site.replace(/\/$/, "")}/zh-tw/join#${v.code}`);
-      }
+      // 全部成功才算數：中途失敗時不會留下沒有人知道的邀請
+      await sql.begin(async (tx) => {
+        for (let i = 0; i < count; i++) {
+          const v = await createInvite(tx, days, now);
+          out.push(`#${v.id}  ${site.replace(/\/$/, "")}/zh-tw/join#${v.code}`);
+        }
+      });
       return out;
     }
     case "invites": {
@@ -90,8 +93,9 @@ export async function runAdmin(sql: Sql, args: string[], { site, now }: { site: 
       const [who] = await sql<{ id: string; nickname: string; n: number }[]>`select p.id, p.nickname, (select count(*)::int from public.spot_introductions i where i.introducer_id = p.id) as n
         from public.spot_introducers p where p.nickname_key = ${nickname(a)?.key ?? ""}`;
       if (!who) throw new Error("找不到這個暱稱");
-      if (!args.includes("--yes")) return [`會永久刪除「${who.nickname}」與 ${who.n} 則介紹、相關回答與感謝，無法復原。確定的話加上 --yes 再執行一次。`];
-      await deleteIntroducer(sql, who.id);
+      // 暱稱刪除後可以被別人使用，所以要給這次看到的編號，才不會刪到後來同名的人
+      if (args[2] !== "--id" || args[3] !== who.id) return [`會永久刪除「${who.nickname}」與 ${who.n} 則介紹、相關回答與感謝，無法復原。確定的話執行：delete-introducer ${who.nickname} --id ${who.id}`];
+      if (!(await deleteIntroducer(sql, who.id))) throw new Error("已經被刪除了");
       return [`已刪除「${who.nickname}」與 ${who.n} 則介紹`];
     }
     case "issues": {

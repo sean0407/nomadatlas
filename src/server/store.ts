@@ -14,31 +14,41 @@ interface ReportRow {
   question: Question;
   answer: boolean;
   on_site: boolean;
-  reported_at: Date;
+  /** 幾個人這樣回答，以及其中最近一次的時間 */
+  n: number;
+  at: Date;
 }
 
-const toReport = (r: ReportRow): Report => ({ question: r.question, answer: r.answer, onSite: r.on_site, at: r.reported_at });
+const toReport = (r: ReportRow): Report => ({ question: r.question, answer: r.answer, onSite: r.on_site, at: r.at, n: r.n });
+const staleBefore = (now: Date) => new Date(now.getTime() - RULES.staleDays * 86_400_000);
+
+/** 有效的回報：隱藏的回報、隱藏的介紹與隱藏的介紹者，回答都不算 */
+const VALID_REPORTS = `public.spot_reports r left join public.spot_introductions ri on ri.id = r.introduction_id left join public.spot_introducers rp on rp.id = ri.introducer_id`;
+const VALID = `r.hidden_at is null and ri.hidden_at is null and rp.hidden_at is null`;
+/** 只送出看得到的地點 */
+const visible = (sql: Sql, spotId?: string) => (spotId ? sql`= ${spotId}` : sql`in (select id from public.spots where active and hidden_at is null)`);
 
 /**
  * 每個人對每一題各取「最新的現場回報」與「最新的非現場回報」，所以人數就是不同的人（裝置）數。
  * 隨介紹送出的回答算介紹者那個人的，他換裝置重新介紹也不會變成兩個人。
- * 隱藏的回報、隱藏的介紹與隱藏的介紹者，回答都不算。
+ * 在資料庫裡就加總好，每題最多 8 列（是否、現場、過期），不會隨回報數變多。
  */
-function reportRows(sql: Sql, spotId?: string) {
+function reportRows(sql: Sql, now: Date, spotId?: string) {
   return sql<ReportRow[]>`
-    select distinct on (r.spot_id, r.question, person, r.on_site) r.spot_id, r.question, r.answer, r.on_site, r.reported_at, coalesce(i.device_key, r.device_key) as person
-    from public.spot_reports r left join public.spot_introductions i on i.id = r.introduction_id left join public.spot_introducers p on p.id = i.introducer_id
-    where r.hidden_at is null and i.hidden_at is null and p.hidden_at is null ${spotId ? sql`and r.spot_id = ${spotId}` : sql``}
-    order by r.spot_id, r.question, person, r.on_site, r.reported_at desc, r.id desc`;
+    with latest as (
+      select distinct on (r.spot_id, r.question, person, r.on_site) r.spot_id, r.question, r.answer, r.on_site, r.reported_at, coalesce(ri.device_key, r.device_key) as person
+      from ${sql.unsafe(VALID_REPORTS)} where ${sql.unsafe(VALID)} and r.spot_id ${visible(sql, spotId)}
+      order by r.spot_id, r.question, person, r.on_site, r.reported_at desc, r.id desc)
+    select spot_id, question, answer, on_site, count(*)::int as n, max(reported_at) as at from latest
+    group by spot_id, question, answer, on_site, reported_at < ${staleBefore(now)}`;
 }
 
 /** 現場回報的問題。之後有別人在現場回答過這個地方的條件，代表問題多半已經不在了，就不再算 */
 function issueRows(sql: Sql, now: Date, spotId?: string) {
-  const since = new Date(now.getTime() - RULES.staleDays * 86_400_000);
   return sql<{ spot_id: string; kind: Issue; n: number; last: Date }[]>`
     select i.spot_id, i.kind, count(*)::int as n, max(i.reported_at) as last from public.spot_issues i
-    where i.on_site and i.hidden_at is null and i.reported_at > ${since} ${spotId ? sql`and i.spot_id = ${spotId}` : sql``}
-      and not exists (select 1 from public.spot_reports r where r.spot_id = i.spot_id and r.on_site and r.hidden_at is null and r.device_key <> i.device_key and r.reported_at > i.reported_at)
+    where i.on_site and i.hidden_at is null and i.reported_at > ${staleBefore(now)} and i.spot_id ${visible(sql, spotId)}
+      and not exists (select 1 from ${sql.unsafe(VALID_REPORTS)} where r.spot_id = i.spot_id and r.on_site and ${sql.unsafe(VALID)} and r.device_key <> i.device_key and r.reported_at > i.reported_at)
     group by i.spot_id, i.kind order by i.spot_id, n desc, i.kind`;
 }
 
@@ -52,7 +62,7 @@ interface IntroRow {
 function introRows(sql: Sql, spotId?: string) {
   return sql<IntroRow[]>`
     select i.spot_id, i.hours, i.hours_on_site, i.hours_at from public.spot_introductions i join public.spot_introducers p on p.id = i.introducer_id
-    where i.hidden_at is null and p.hidden_at is null ${spotId ? sql`and i.spot_id = ${spotId}` : sql``}`;
+    where i.hidden_at is null and p.hidden_at is null and i.spot_id ${visible(sql, spotId)}`;
 }
 
 /** 最近一位介紹者填的營業時間；太舊就當作不知道，不拿來判斷現在有沒有開 */
@@ -66,7 +76,7 @@ const toIssue = (r: { kind: Issue; n: number; last: Date }): IssueReport => ({ k
 /** 所有有人回報過的地點，加上管理者隱藏的地點 */
 export async function fetchLive(sql: Sql, now: Date): Promise<{ rows: LiveRow[]; hidden: string[] }> {
   const [reports, intros, issues, hidden] = await Promise.all([
-    reportRows(sql), introRows(sql), issueRows(sql, now),
+    reportRows(sql, now), introRows(sql), issueRows(sql, now),
     sql<{ id: string }[]>`select id from public.spots where hidden_at is not null order by id`,
   ]);
   const by = new Map<string, { reports: ReportRow[]; intros: IntroRow[]; issues: IssueReport[] }>();
@@ -86,7 +96,7 @@ export async function fetchLive(sql: Sql, now: Date): Promise<{ rows: LiveRow[];
 
 export async function fetchSpotLive(sql: Sql, id: string, now: Date): Promise<Live | null> {
   if (!(await findSpot(sql, id))) return null;
-  const [reports, intros, issues] = await Promise.all([reportRows(sql, id), introRows(sql, id), issueRows(sql, now, id)]);
+  const [reports, intros, issues] = await Promise.all([reportRows(sql, now, id), introRows(sql, id), issueRows(sql, now, id)]);
   return { ...NO_LIVE, facts: factsFor(reports.map(toReport), now), ...freshHours(intros, now), introduced: intros.length > 0, issues: issues.map(toIssue) };
 }
 

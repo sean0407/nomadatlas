@@ -6,8 +6,8 @@ import type { Sql } from "./store";
 
 export const FEEDBACK_KINDS = ["problem", "idea", "space", "privacy"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
-/** 一天最多收幾則，避免有人灌爆免費資料庫 */
-const DAILY_FEEDBACK = 300;
+/** 每一類一天最多收幾則，避免有人灌爆免費資料庫。分開算，灌水的人占不掉隱私問題的名額 */
+export const DAILY_FEEDBACK = 100;
 
 const INVISIBLE = /[\p{Cf}\p{Co}\p{Cn}\u2028\u2029]|(?!\n)\p{Cc}/gu;
 
@@ -19,9 +19,13 @@ export function feedbackText(x: unknown): string | null {
 
 export async function saveFeedback(sql: Sql, p: { kind: FeedbackKind; message: string; now: Date }): Promise<boolean> {
   const since = new Date(p.now.getTime() - 86_400_000);
-  const r = await sql`insert into public.feedback (kind, message, created_at)
-    select ${p.kind}, ${p.message}, ${p.now} where (select count(*) from public.feedback where created_at > ${since}) < ${DAILY_FEEDBACK}`;
-  return r.count > 0;
+  return (await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`feedback|${p.kind}`}, 0))`;
+    const [{ n }] = await tx<[{ n: number }]>`select count(*)::int as n from public.feedback where kind = ${p.kind} and created_at > ${since}`;
+    if (n >= DAILY_FEEDBACK) return false;
+    await tx`insert into public.feedback (kind, message, created_at) values (${p.kind}, ${p.message}, ${p.now})`;
+    return true;
+  })) as boolean;
 }
 
 /** 可以計數的動作；不在清單裡的一律不收 */

@@ -33,7 +33,7 @@ export function Mine({ locale }: { locale: Locale }) {
             return (
               <li key={p.id}>
                 <div>
-                  {gone ? <strong>{p.name}</strong> : <Link href={`/${locale}/place?id=${p.id}`}>{s ? spotName(s, locale) : p.name}</Link>}
+                  {gone ? <strong>{p.name}</strong> : <Link prefetch={false} href={`/${locale}/place?id=${p.id}`}>{s ? spotName(s, locale) : p.name}</Link>}
                   <span className="hint">{gone ? t.mine.gone : s ? `${t.category[s.category]}${locale === "en" ? ", " : "，"}${districtName(s.district, locale !== "en")}` : ""}</span>
                 </div>
                 <button type="button" className="button button--quiet" aria-label={t.mine.removeOf(p.name)} onClick={() => places.update((now) => now.filter((x) => x.id !== p.id))}>{t.mine.remove}</button>

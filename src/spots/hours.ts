@@ -27,7 +27,7 @@ function parseDay(x: unknown): DaySpec | undefined {
 /** 驗證外部輸入；格式不對回傳 undefined，兩段都不知道回傳 null */
 export function parseHours(x: unknown): Hours | null | undefined {
   if (x === null || x === undefined) return null;
-  if (typeof x !== "object") return undefined;
+  if (typeof x !== "object" || Array.isArray(x) || !("weekday" in x || "weekend" in x)) return undefined;
   const weekday = parseDay((x as Record<string, unknown>).weekday);
   const weekend = parseDay((x as Record<string, unknown>).weekend);
   if (weekday === undefined || weekend === undefined) return undefined;

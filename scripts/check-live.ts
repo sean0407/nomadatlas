@@ -24,8 +24,7 @@ main(async () => {
   const base = (await (await get("/data/base.json")).json()) as Base;
   check(`地點清單（${base.s.length} 個）`, base.s.length > 1000);
   const live = await get("/api/spots");
-  check("讀得到回報內容", live.ok && Array.isArray(((await live.json()) as LivePayload).i));
-  check("資料庫連得上", (await get("/api/health?db=1")).ok);
+  check("資料庫連得上，讀得到回報內容", live.ok && Array.isArray(((await live.json()) as LivePayload).i));
   const [id, name] = base.s[0]!;
   const place = await get(`/zh-tw/place?id=${id}`);
   const escaped = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

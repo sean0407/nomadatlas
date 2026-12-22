@@ -11,7 +11,7 @@ import { reasonFor } from "@/spots/reason";
 import type { SpotLite } from "@/spots/types";
 import { FactMark, FactRow } from "./Fact";
 import { PaidInfo, spotName } from "./Paid";
-import type { MapPoint } from "./StreetMap";
+import type { MapPoint } from "./mapPoints";
 
 const isRoom = (o: Option) => o.kind === "room" || o.kind === "meet";
 
@@ -61,7 +61,7 @@ function roomWhy(t: Copy, o: Option & { kind: "room" | "meet" }, inDistrict: boo
 }
 
 function Name({ locale, spot, level }: { locale: Locale; spot: SpotLite; level: 2 | 3 }) {
-  const link = <Link href={`/${locale}/place?id=${spot.id}`}>{spotName(spot, locale)}</Link>;
+  const link = <Link prefetch={false} href={`/${locale}/place?id=${spot.id}`}>{spotName(spot, locale)}</Link>;
   return level === 2 ? <h2>{link}</h2> : <h3>{link}</h3>;
 }
 

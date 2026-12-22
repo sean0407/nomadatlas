@@ -65,7 +65,7 @@ test("API：未知路徑、方法、跨站寫入都被擋下；不快取", async
   const live = await request.get("/api/spots");
   expect(live.status()).toBe(200);
   expect(live.headers()["cache-control"]).toBe("no-store");
-  expect(await (await request.get("/api/health?db=1")).json()).toEqual({ ok: true, db: true });
+  expect(await (await request.get("/api/health")).json()).toEqual({ ok: true });
 });
 
 test("資料來源頁有署名、版本、授權，以及每一家業者的查證日期", async ({ page }) => {
@@ -79,10 +79,14 @@ test("資料來源頁有署名、版本、授權，以及每一家業者的查�
 });
 
 test("使用次數只送出動作名稱", async ({ page }) => {
-  const sent: string[] = [];
-  page.on("request", (r) => { if (r.url().endsWith("/api/count")) sent.push(r.postData() ?? ""); });
+  // 測試工具看不到 sendBeacon 的內容，所以在頁面裡記下來
+  await page.addInitScript(() => {
+    const w = window as unknown as { sent: Promise<string>[] };
+    w.sent = [];
+    navigator.sendBeacon = (url, body) => (w.sent.push(new Response(body as BodyInit).text().then((x) => `${String(url)} ${x}`)), true);
+  });
   await page.goto("/en");
   await expect(page.getByTestId("station")).toBeEnabled();
   await page.getByTestId("district-daan").click();
-  await expect.poll(() => sent).toEqual(['{"name":"find_work"}']);
+  await expect.poll(() => page.evaluate(() => Promise.all((window as unknown as { sent: Promise<string>[] }).sent))).toEqual(['/api/count {"name":"find_work"}']);
 });

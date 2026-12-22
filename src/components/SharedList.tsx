@@ -73,7 +73,7 @@ function Loaded({ locale, slug }: { locale: Locale; slug: string }) {
           return (
             <li key={s.id}>
               <div>
-                <Link href={`/${locale}/place?id=${s.id}`}>{known ? spotName(known, locale) : s.name}</Link>
+                <Link prefetch={false} href={`/${locale}/place?id=${s.id}`}>{known ? spotName(known, locale) : s.name}</Link>
                 <span className="hint">{t.category[s.category]}{locale === "en" ? ", " : "，"}{districtName(s.district, locale !== "en")}</span>
               </div>
             </li>

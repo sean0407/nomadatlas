@@ -8,15 +8,8 @@ import { getCopy } from "@/i18n";
 import type { Locale } from "@/i18n/locales";
 import type { Origin } from "@/spots/rank";
 import type { Landmark } from "@/spots/types";
+import { mergePoints, type MapPoint } from "./mapPoints";
 import { SpotChart } from "./SpotChart";
-
-export interface MapPoint {
-  /** 對應清單裡的第幾個選擇；地點頁只有一個點，不標號 */
-  n: number | "";
-  lat: number;
-  lon: number;
-  room: boolean;
-}
 
 type Maplibre = typeof import("maplibre-gl");
 let library: Promise<Maplibre> | null = null;
@@ -93,19 +86,32 @@ export function StreetMap({ locale, start, center, points, lines, landmarks }: P
   useEffect(() => {
     let gone = false;
     let map: import("maplibre-gl").Map | null = null;
+    let watch: ResizeObserver | null = null;
     void loadLibrary().then((m) => {
       if (gone || !box.current) return;
+      // 沒有 WebGL 時地圖程式不會丟出錯誤，只會留下空白
+      if (!document.createElement("canvas").getContext("webgl2")) throw new Error("webgl");
+      if (typeof DecompressionStream === "undefined") throw new Error("gzip"); // 解不開圖磚
       const touch = window.matchMedia("(pointer: coarse)").matches;
       const bounds = new m.LngLatBounds();
       for (const p of [...points, ...(start ? [start] : [])]) bounds.extend([p.lon, p.lat]);
+      const view = { padding: 46, maxZoom: 16 };
       map = new m.Map({
-        container: box.current, style: style(locale, landmarks, lines), bounds, fitBoundsOptions: { padding: 46, maxZoom: 16 }, minZoom: 10, maxZoom: 18,
+        container: box.current, style: style(locale, landmarks, lines), bounds, fitBoundsOptions: view, minZoom: 10, maxZoom: 18,
         maxBounds: [[121.35, 24.86], [121.77, 25.31]], attributionControl: false, dragRotate: false, pitchWithRotate: false,
         // 滾輪與單指都留給捲動頁面；手機用兩指移動和縮放
         scrollZoom: false, dragPan: !touch,
         locale: { "NavigationControl.ZoomIn": t.map.zoomIn, "NavigationControl.ZoomOut": t.map.zoomOut, "Map.Title": t.map.label },
       });
       map.touchZoomRotate.disableRotation();
+      // 容器尺寸變了就重畫；使用者還沒動過地圖時，也重新把所有標記放進畫面
+      let moved = false;
+      map.on("movestart", (e) => { if ("originalEvent" in e && e.originalEvent) moved = true; });
+      watch = new ResizeObserver(() => {
+        map?.resize();
+        if (!moved) map?.fitBounds(bounds, { ...view, animate: false });
+      });
+      watch.observe(box.current);
       map.addControl(new m.NavigationControl({ showCompass: false }), "top-right");
       if (start) {
         const e = document.createElement("div");
@@ -116,22 +122,33 @@ export function StreetMap({ locale, start, center, points, lines, landmarks }: P
         dot.className = "map-dot";
         new m.Marker({ element: dot }).setLngLat([start.lon, start.lat]).addTo(map);
       }
-      for (const p of points) {
+      for (const p of mergePoints(points, locale === "en" ? ", " : "、")) {
         const e = document.createElement("div");
         e.className = p.room ? "map-mark map-mark--room" : "map-mark";
         e.textContent = String(p.n);
         new m.Marker({ element: e }).setLngLat([p.lon, p.lat]).addTo(map);
       }
-      map.once("idle", () => { if (!gone) setStatus("ready"); });
+      let errors = 0;
+      map.on("error", () => { errors++; });
+      // 圖磚大多載入失敗時，只剩底色的地圖沒有用處
+      map.once("idle", () => { if (!gone) setStatus(errors > 2 ? "failed" : "ready"); });
     }).catch(() => { if (!gone) setStatus("failed"); });
     return () => {
       gone = true;
+      watch?.disconnect();
       map?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (status === "failed") return <SpotChart locale={locale} origin={center} points={points} landmarks={landmarks} rings={start !== null} />;
+  if (status === "failed") {
+    return (
+      <div>
+        <SpotChart locale={locale} origin={center} points={points} landmarks={landmarks} rings={start !== null} />
+        <p className="hint" data-testid="map-failed">{t.map.failed}</p>
+      </div>
+    );
+  }
   return (
     <figure className="street-map" data-testid="street-map" data-status={status}>
       <div ref={box} className="street-map__box" />

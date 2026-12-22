@@ -3,12 +3,12 @@ import type { Question } from "@/spots/config";
 import type { Hours } from "@/spots/hours";
 import type { Introduction, MyIntroduction } from "@/spots/types";
 import { saveReportIn } from "./reports";
-import type { Sql } from "./store";
+import type { Sql, Tx } from "./store";
 import { deviceKey, hashToken, isToken, newToken } from "./tokens";
 
 /* ---------- 邀請 ---------- */
 
-export async function createInvite(sql: Sql, days: number, now: Date): Promise<{ id: number; code: string; expiresAt: Date }> {
+export async function createInvite(sql: Sql | Tx, days: number, now: Date): Promise<{ id: number; code: string; expiresAt: Date }> {
   const code = newToken();
   const expiresAt = new Date(now.getTime() + days * 86_400_000);
   const [r] = await sql<{ id: string }[]>`insert into public.spot_invites (code_hash, created_at, expires_at) values (${hashToken("invite", code)}, ${now}, ${expiresAt}) returning id`;

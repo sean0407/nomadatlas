@@ -111,7 +111,7 @@ test.describe("工作中間要開會", () => {
     const gap = (Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) - Number(leave[1]) * 60 - Number(leave[2]) + 1440) % 1440;
     expect(gap, "比會議早 10 分鐘以上，加上走路").toBeGreaterThan(10);
     expect(gap).toBeLessThan(35);
-    await expect(split.getByTestId("cost").first()).toHaveText(/pay/i);
+    await expect(split.getByTestId("cost").last()).toHaveText(/book/i);
     await expect(picks.nth(2).getByTestId("book")).toHaveAttribute("href", "https://example.com/book");
     await expect(page.getByTestId("paid-note")).toBeVisible();
     await noOverflow(page);
@@ -199,7 +199,7 @@ test.describe("地點頁", () => {
   test("會議室：寫出要付費、最短時間、查證日期，不問插座與網路", async ({ page }) => {
     await page.goto(url(S.room));
     await expect(page.getByTestId("spot-name")).toHaveText("Fictional Huts Daan");
-    await expect(page.getByTestId("paid")).toContainText("60");
+    await expect(page.getByTestId("paid")).toContainText("At least 1 hour, then in 30-minute steps");
     await expect(page.getByTestId("paid")).toContainText("2026");
     await expect(page.getByTestId("issues")).toBeVisible();
     await expect(page.getByTestId("answers")).toHaveCount(0);

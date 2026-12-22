@@ -16,7 +16,13 @@ export function connectionString(): string {
   }
 }
 
-export const connect = () => postgres(connectionString(), { max: 1, onnotice: () => {} });
+/** 連線前先說明是哪一個資料庫（不含帳號密碼），避免對著錯的資料庫下指令 */
+export function connect() {
+  const url = connectionString();
+  const { hostname, pathname } = new URL(url);
+  console.error(`資料庫：${pathname.slice(1)}（${hostname}，${process.env.DATABASE_URL ? "來自 DATABASE_URL" : "Neon 專案"}）`);
+  return Object.assign(postgres(url, { max: 1, onnotice: () => {} }), { target: hostname });
+}
 
 /** 命令列入口共用：錯誤只印訊息，不印出可能含連線資訊的物件 */
 export function main(run: () => Promise<void>) {

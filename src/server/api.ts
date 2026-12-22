@@ -34,7 +34,7 @@ const TOKEN = "([\\w-]{43})";
 const at = (p: string) => new RegExp(`^/api${p}$`);
 
 /** 大家的回報：同一個執行個體在短時間內共用一份，免費資料庫才撐得住。自己剛寫入時帶 ?fresh=1 */
-const LIVE_SECONDS = 20;
+const LIVE_SECONDS = 60;
 let live: { at: number; body: string } | null = null;
 export const forgetLive = () => { live = null; };
 
@@ -49,18 +49,16 @@ const viewer = async (c: Call) => ({ device: readCookie(c.req, DEVICE_COOKIE), i
 const ROUTES: Route[] = [
   {
     method: "GET", path: at("/health"), limit: "read",
-    async run(c) {
-      // 預設不碰資料庫：監控每分鐘來問，也不會讓免費資料庫一直醒著
-      if (c.url.searchParams.get("db") !== "1") return ok({ ok: true });
-      await c.sql()`select 1`;
-      return ok({ ok: true, db: true });
-    },
+    // 不碰資料庫：監控每分鐘來問，也不會讓免費資料庫一直醒著
+    run: async () => ok({ ok: true }),
   },
   {
     method: "GET", path: at("/spots"), limit: "read",
     async run(c) {
       const t = c.now.getTime();
-      if (!live || t - live.at > LIVE_SECONDS * 1000 || c.url.searchParams.get("fresh") === "1") {
+      // 剛寫入的人要馬上看到結果。這會重新查詢全站，所以和寫入共用比較低的次數上限；超過就給一般的版本
+      const fresh = c.url.searchParams.get("fresh") === "1" && !(await c.limited("fresh"));
+      if (!live || t - live.at > LIVE_SECONDS * 1000 || fresh) {
         const { rows, hidden } = await fetchLive(c.sql(), c.now);
         live = { at: t, body: JSON.stringify(packLive(rows, hidden)) };
       }
@@ -128,7 +126,7 @@ const ROUTES: Route[] = [
       if (!isSpotId(id) || position === undefined) return fail(400, "bad_input");
       if (!answers) return fail(400, "need_one");
       const tip = c.body.tip === undefined || c.body.tip === null || c.body.tip === "" ? null : shortText(c.body.tip, MAX_TIP);
-      if (tip === null && c.body.tip) return fail(400, "bad_tip");
+      if (tip === null && ![undefined, null, ""].includes(c.body.tip as string)) return fail(400, "bad_tip");
       const hours = "hours" in c.body ? parseHours(c.body.hours) : undefined;
       if ("hours" in c.body && hours === undefined) return fail(400, "bad_hours");
       const who = await findIntroducer(c.sql(), readCookie(c.req, INTRODUCER_COOKIE));

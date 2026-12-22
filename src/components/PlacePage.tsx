@@ -2,7 +2,7 @@
 // 地點頁：店名、地址與位置來自靜態檔，大家的回報來自 API。回報讀不到時，其他內容照樣看得到。
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCopy } from "@/i18n";
 import type { Locale } from "@/i18n/locales";
 import { BRAND } from "@/lib/site";
@@ -65,16 +65,21 @@ function usePlaceChunk(id: string) {
 }
 
 function useLive(id: string) {
-  const [live, setLive] = useState<{ status: "loading" | "down"; data: null } | { status: "ready"; data: SpotLive }>({ status: "loading", data: null });
+  const [live, setLive] = useState<{ status: "loading" | "down" | "missing"; data: null } | { status: "ready"; data: SpotLive }>({ status: "loading", data: null });
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
       const r = await fetch(`/api/spots/${id}`, { signal: AbortSignal.timeout(15_000) });
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok && r.status !== 404) throw new Error(String(r.status));
       const data = (await r.json()) as SpotLive;
+      // 連續送出兩次時，先問的可能比較晚回來，不能蓋掉新的
+      if (mine !== latest.current) return;
+      if (r.status === 404) return setLive({ status: "missing", data: null });
       setLive({ status: "ready", data });
     } catch {
       // 重新整理失敗時保留原本看得到的內容
-      setLive((now) => (now.status === "ready" ? now : { status: "down", data: null }));
+      if (mine === latest.current) setLive((now) => (now.status === "ready" ? now : { status: "down", data: null }));
     }
   }, [id]);
   useEffect(() => {
@@ -112,6 +117,8 @@ function Place({ locale, spot, all }: { locale: Locale; spot: SpotLite; all: Spo
     if (ready && window.location.hash === "#introduce") document.getElementById("introduce")?.scrollIntoView();
   }, [ready]);
   const data = live.data;
+  // 剛被管理者隱藏：清單可能還是舊的
+  if (live.status === "missing") return <Missing locale={locale} />;
 
   return (
     <>
@@ -150,7 +157,7 @@ function Place({ locale, spot, all }: { locale: Locale; spot: SpotLite; all: Spo
                 <Answers locale={locale} spotId={spot.id} answered={data.answered} onSaved={reload} />
               </section>
               <section aria-labelledby="hours">
-                <h2 id="hours">{t.place.hours}</h2>
+                <h2 id="hours">{!data.hours && spot.paid?.hours ? t.place.hoursBookable : t.place.hours}</h2>
                 {data.hours && data.hoursFrom ? <HoursTable t={t} locale={locale} hours={data.hours} from={data.hoursFrom} />
                   : spot.paid?.hours && operator ? <HoursTable t={t} locale={locale} hours={spot.paid.hours} official={operator.checked} />
                   : <p data-testid="hours-none">{t.place.hoursNone}</p>}
@@ -169,7 +176,7 @@ function Place({ locale, spot, all }: { locale: Locale; spot: SpotLite; all: Spo
             {nearby.map((r) => (
               <li key={r.spot.id}>
                 <div>
-                  <Link href={`/${locale}/place?id=${r.spot.id}`}>{spotName(r.spot, locale)}</Link>
+                  <Link prefetch={false} href={`/${locale}/place?id=${r.spot.id}`}>{spotName(r.spot, locale)}</Link>
                   <span className="hint">{t.paid.book}</span>
                 </div>
                 <span>{t.paid.meters(r.walkMinutes)} <span className="tag tag--estimate">{t.results.estimate}</span></span>

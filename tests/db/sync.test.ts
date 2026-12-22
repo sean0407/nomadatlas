@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createInvite, findIntroducer, introduce, join } from "@/server/introducers";
 import { createList, fetchList } from "@/server/lists";
-import { backup, migrate, restore, rollback, TABLES, type Backup } from "@/server/maintenance";
+import { backup, migrate, pending, restore, rollback, TABLES, type Backup } from "@/server/maintenance";
 import { fetchSpotLive, type Sql } from "@/server/store";
 import { syncPlaces } from "@/server/sync";
 import { newToken } from "@/server/tokens";
@@ -50,7 +50,11 @@ describe("備份與還原", () => {
     const b = JSON.parse(JSON.stringify(await backup(sql, new Date()))) as Backup;
     await expect(restore(sql, b)).rejects.toThrow("已經有資料");
 
+    const { feedback: _gone, ...some } = b.tables;
+    expect(_gone).toEqual([]);
+
     await sql`truncate ${sql.unsafe(TABLES.map((t) => `public.${t}`).join(","))} restart identity cascade`;
+    await expect(restore(sql, { ...b, tables: some })).rejects.toThrow("feedback");
     expect(await restore(sql, b)).toMatchObject({ spots: 4, spot_introducers: 1, spot_introductions: 1, spot_reports: 1, spot_lists: 1 });
     expect((await backup(sql, new Date())).tables).toEqual(b.tables);
     expect((await fetchList(sql, list.slug))!.spots).toHaveLength(1);
@@ -70,7 +74,9 @@ describe("資料庫結構", () => {
   });
   it("重複套用沒有作用；復原後可以重新套用", async () => {
     expect(await migrate(sql)).toEqual([]);
+    expect(await pending(sql)).toEqual([]);
     expect(await rollback(sql)).toBe("0001_init.sql");
+    expect(await pending(sql)).toEqual(["0001_init.sql"]);
     expect((await sql`select 1 from pg_tables where schemaname = 'public' and tablename <> 'schema_migrations'`).length).toBe(0);
     expect(await migrate(sql)).toEqual(["0001_init.sql"]);
   });

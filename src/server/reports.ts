@@ -12,18 +12,22 @@ export interface NewReport {
   now: Date;
 }
 
-/** 同一裝置、同一地點、同一題：24 小時內取代舊的，超過就另存一列。 */
+/**
+ * 同一裝置、同一地點、同一題：24 小時內取代舊的，超過就另存一列。
+ * 只取代同一類的回答：回家後再答一次，不會蓋掉在現場的回答；一般回報和隨介紹送出的回答各自刪除，也不互相取代。
+ * 計算人數時（store.ts）同一個人仍然只算一次。
+ */
 export async function saveReportIn(tx: Tx, r: NewReport): Promise<{ replaced: boolean }> {
   // 同一裝置連點兩下也只會有一列
   await tx`select pg_advisory_xact_lock(hashtextextended(${`${r.deviceKey}|${r.question}`}, 0))`;
   // 比較早按下、卻比較晚寫入的請求，不能蓋掉比較新的回答
-  const [newer] = await tx`select 1 from public.spot_reports where spot_id = ${r.spotId} and question = ${r.question} and device_key = ${r.deviceKey} and reported_at > ${r.now} limit 1`;
+  const same = tx`spot_id = ${r.spotId} and question = ${r.question} and device_key = ${r.deviceKey} and on_site = ${r.onSite} and introduction_id is not distinct from ${r.introductionId ?? null}::bigint`;
+  const [newer] = await tx`select 1 from public.spot_reports where ${same} and reported_at > ${r.now} limit 1`;
   if (newer) return { replaced: false };
   const since = new Date(r.now.getTime() - RULES.repeatHours * 3_600_000);
   const updated = await tx`
-    update public.spot_reports set answer = ${r.answer}, on_site = ${r.onSite}, reported_at = ${r.now}, introduction_id = ${r.introductionId ?? null}
-    where id = (select id from public.spot_reports where spot_id = ${r.spotId} and question = ${r.question} and device_key = ${r.deviceKey}
-                and reported_at > ${since} order by reported_at desc, id desc limit 1)`;
+    update public.spot_reports set answer = ${r.answer}, reported_at = ${r.now}
+    where id = (select id from public.spot_reports where ${same} and reported_at > ${since} order by reported_at desc, id desc limit 1)`;
   if (updated.count) return { replaced: true };
   await tx`insert into public.spot_reports (spot_id, question, answer, on_site, device_key, introduction_id, reported_at)
     values (${r.spotId}, ${r.question}, ${r.answer}, ${r.onSite}, ${r.deviceKey}, ${r.introductionId ?? null}, ${r.now})`;

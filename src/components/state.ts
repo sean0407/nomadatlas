@@ -11,17 +11,27 @@ let nowValue = typeof window !== "undefined" ? Date.now() : 0;
 const nowListeners = new Set<Listener>();
 let timer: ReturnType<typeof setInterval> | null = null;
 
+/** 分頁從背景回來時計時器可能停過，也會立刻更新 */
+function tick() {
+  if (document.visibilityState === "hidden") return;
+  nowValue = Date.now();
+  nowListeners.forEach((x) => x());
+}
+
 function subscribeNow(l: Listener) {
   nowListeners.add(l);
-  timer ??= setInterval(() => {
+  if (!timer) {
+    // 沒有人在看的期間不會更新，重新開始時先補上
     nowValue = Date.now();
-    nowListeners.forEach((x) => x());
-  }, 30_000);
+    timer = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+  }
   return () => {
     nowListeners.delete(l);
     if (!nowListeners.size && timer) {
       clearInterval(timer);
       timer = null;
+      document.removeEventListener("visibilitychange", tick);
     }
   };
 }

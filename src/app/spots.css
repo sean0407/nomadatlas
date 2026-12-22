@@ -627,6 +627,13 @@
   max-width: 100%;
 }
 
+.finder__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 .finder__at .input {
   width: 9.5rem;
   min-height: 44px;
@@ -637,8 +644,7 @@
   color: var(--ink);
 }
 
-.pick__num--room,
-.map-mark--room {
+.pick__num--room {
   border-radius: 4px;
 }
 
@@ -719,15 +725,22 @@
 .map-mark {
   display: grid;
   place-items: center;
-  width: 26px;
+  box-sizing: border-box;
+  min-width: 26px;
   height: 26px;
+  padding: 0 5px;
   border: 2px solid #fff;
-  border-radius: 50%;
+  border-radius: 13px;
   background: var(--depth);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1;
+}
+
+/* 會議室是方形；要寫在 .map-mark 後面才蓋得過圓形 */
+.map-mark--room {
+  border-radius: 4px;
 }
 
 .map-dot {

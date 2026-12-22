@@ -1,10 +1,10 @@
 /** API 的防護：現場判斷邊界、同源、大小、格式、頻率、cookie、錯誤不洩漏內容；以及正式設定檔。 */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleApi } from "@/server/api";
+import { forgetLive, handleApi } from "@/server/api";
 import { feedbackText, isCounted } from "@/server/feedback";
 import { SECURITY_HEADERS } from "@/server/headers";
-import { cookie, device, DEVICE_COOKIE, readCookie, type Limit } from "@/server/http";
+import { cookie, device, DEVICE_COOKIE, network, readCookie, sameOrigin, type Limit } from "@/server/http";
 import type { Sql } from "@/server/store";
 import { hashToken, isToken, newToken } from "@/server/tokens";
 import { pickLocale } from "@/i18n/locales";
@@ -89,10 +89,56 @@ describe("API 外殼", () => {
     expect(out).not.toMatch(/25\.04|121\.54|token abc/);
     expect((await call(request("/api/spots"))).status).toBe(503);
   });
-  it("健康檢查預設不叫醒資料庫", async () => {
-    expect(await (await call(request("/api/health"))).json()).toEqual({ ok: true });
+  it("健康檢查不叫醒資料庫，帶參數也一樣", async () => {
+    expect(await (await call(request("/api/health?db=1"))).json()).toEqual({ ok: true });
     expect(noDb).not.toHaveBeenCalled();
   });
+});
+
+describe("省著用免費資料庫", () => {
+  const counting = () => {
+    let n = 0;
+    const query = () => Object.assign(Promise.resolve([]), {});
+    const sql = Object.assign(() => (n++, query()), { unsafe: () => "" }) as unknown as Sql;
+    return { sql: () => sql, queries: () => n };
+  };
+  it("重新整理超過次數時，改給共用的版本，不再查詢", async () => {
+    forgetLive();
+    const db = counting();
+    const get = (over: boolean) => handleApi(request("/api/spots?fresh=1"), { now: new Date(), sql: db.sql, limited: async (k) => k === "fresh" && over });
+    expect((await get(false)).status).toBe(200);
+    const once = db.queries();
+    expect(once).toBeGreaterThan(0);
+    expect((await get(true)).status).toBe(200);
+    expect(db.queries()).toBe(once);
+    await get(false);
+    expect(db.queries()).toBe(once * 2);
+    forgetLive();
+  });
+  it("同一個 IPv6 網路算同一個來源", () => {
+    expect(network("203.0.113.7")).toBe("203.0.113.7");
+    expect(network("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2");
+    expect(network("2001:0DB8:0001:0002:bbbb:0:0:9")).toBe("2001:db8:1:2");
+    expect(network("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(network("::1")).toBe("0:0:0:0");
+  });
+});
+
+describe("介紹的內容格式不對：拒絕，不當成清除", () => {
+  it.each([{ tip: false }, { tip: 0 }, { hours: [] }, { hours: { unexpected: true } }, { hours: "x" }])("%j", async (x) => {
+    const res = await call(request(`/api/spots/${spotId(1)}/introduction`, "POST", { body: JSON.stringify({ answers: { wifi: true }, ...x }) }));
+    expect(res.status).toBe(400);
+    expect(noDb).not.toHaveBeenCalled();
+  });
+});
+
+it("同源檢查：協定不同、同站不同源都不行；不是瀏覽器的沒有標頭", () => {
+  const from = (headers: Record<string, string>) => sameOrigin(new Request(`${ORIGIN}/api/me`, { method: "DELETE", headers }));
+  expect(from({ origin: ORIGIN })).toBe(true);
+  expect(from({ origin: ORIGIN.replace("https", "http") })).toBe(false);
+  expect(from({ "sec-fetch-site": "same-site" })).toBe(false);
+  expect(from({ "sec-fetch-site": "same-origin" })).toBe(true);
+  expect(from({})).toBe(true);
 });
 
 describe("權杖與 cookie", () => {

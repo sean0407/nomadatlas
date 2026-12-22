@@ -158,3 +158,22 @@ it("清單用的內容：有回報的地點、隱藏的地點", async () => {
   expect(r.rows.map((x) => x.id)).toEqual([SPOT]);
   expect(r.rows[0]!.facts.wifi).toMatchObject({ status: "confirmed", yes: 1 });
 });
+
+it("離開後再回答，不會蓋掉在現場的回答", async () => {
+  const a = newToken();
+  await say(a, true);
+  expect(await say(a, false, later(2), false)).toEqual({ replaced: false });
+  expect((await fetchSpotLive(sql, SPOT, later(3)))!.facts.wifi).toMatchObject({ status: "confirmed", answer: true, yes: 1, no: 0 });
+});
+
+it("全站清單的查詢結果不隨回報人數變多；隱藏或停用的地點，內容也不送出", async () => {
+  await sql`insert into public.spot_reports (spot_id, question, answer, on_site, device_key, reported_at)
+    select ${SPOT}, 'wifi', n % 4 <> 0, n % 2 = 0, 'fake-' || n, ${T0} from generate_series(1, 2000) n`;
+  const r = await fetchLive(sql, later(1));
+  expect(r.rows[0]!.facts.wifi).toMatchObject({ status: "conflict", yes: 500, no: 500, onSite: true });
+  expect(JSON.stringify(r).length).toBeLessThan(600);
+  await sql`update public.spots set hidden_at = now() where id = ${SPOT}`;
+  expect(await fetchLive(sql, later(1))).toEqual({ rows: [], hidden: [SPOT] });
+  await sql`update public.spots set hidden_at = null, active = false where id = ${SPOT}`;
+  expect((await fetchLive(sql, later(1))).rows).toEqual([]);
+});

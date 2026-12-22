@@ -5,7 +5,7 @@ import { isLocale, pickLocale, type Locale } from "@/i18n/locales";
 import { BRAND } from "@/lib/site";
 import { handleApi } from "@/server/api";
 import { SECURITY_HEADERS } from "@/server/headers";
-import type { Limit } from "@/server/http";
+import { network, type Limit } from "@/server/http";
 import type { Sql } from "@/server/store";
 import { isSpotId } from "@/spots/config";
 import type { PlaceChunk } from "@/spots/payload";
@@ -14,6 +14,7 @@ interface Env {
   ASSETS: Fetcher;
   HYPERDRIVE: Hyperdrive;
   LIMIT_READ: RateLimit;
+  LIMIT_FRESH: RateLimit;
   LIMIT_WRITE: RateLimit;
   LIMIT_JOIN: RateLimit;
   LIMIT_COUNT: RateLimit;
@@ -21,7 +22,7 @@ interface Env {
   TEST_MODE?: string;
 }
 
-const LIMITERS: Record<Limit, "LIMIT_READ" | "LIMIT_WRITE" | "LIMIT_JOIN" | "LIMIT_COUNT"> = { read: "LIMIT_READ", write: "LIMIT_WRITE", join: "LIMIT_JOIN", count: "LIMIT_COUNT" };
+const LIMITERS = { read: "LIMIT_READ", fresh: "LIMIT_FRESH", write: "LIMIT_WRITE", join: "LIMIT_JOIN", count: "LIMIT_COUNT" } as const satisfies Record<Limit, keyof Env>;
 
 function withHeaders(res: Response, extra: Record<string, string> = {}): Response {
   const out = new Response(res.body, res);
@@ -38,7 +39,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext): Promise<Respo
       sql: () => (sql ??= postgres(env.HYPERDRIVE.connectionString, { max: 5, fetch_types: false, connect_timeout: 10, onnotice: () => {} })),
       async limited(kind) {
         // IP 只用來計算頻率，不存進資料庫，也不寫進記錄
-        const who = (env.TEST_MODE === "1" && req.headers.get("x-test-visitor")) || req.headers.get("cf-connecting-ip") || "unknown";
+        const who = (env.TEST_MODE === "1" && req.headers.get("x-test-visitor")) || network(req.headers.get("cf-connecting-ip") ?? "unknown");
         return !(await env[LIMITERS[kind]].limit({ key: who })).success;
       },
     });
@@ -63,7 +64,8 @@ async function place(req: Request, env: Env, url: URL, locale: Locale): Promise<
     .on("title", { element: (e) => void e.setInnerContent(title) })
     .on('meta[property="og:title"]', set(title))
     .on('meta[name="twitter:title"]', set(title))
-    .transform(new Response(page.body, { status: found ? 200 : 404, headers: page.headers }));
+    .transform(new Response(page.body, { // 沒有 id 的是瀏覽器預先載入頁面外殼，不是找不到地點
+      status: found || id === null ? 200 : 404, headers: page.headers }));
   // 內容和檔案不同了，不能沿用檔案的 ETag
   out.headers.delete("etag");
   return withHeaders(out, { "Cache-Control": "no-cache" });

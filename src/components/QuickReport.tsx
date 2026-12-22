@@ -46,7 +46,7 @@ export function QuickReport({ locale }: { locale: Locale }) {
         <h1 ref={heading} tabIndex={-1} data-testid="report-place">{spotName(picked.spot, locale)}</h1>
         <p>{t.ask.intro}</p>
         <section className="ask">
-          <Answers key={picked.spot.id} locale={locale} spotId={picked.spot.id} answered={saved} position={picked.position} onSaved={() => setSaved((x) => !x)} />
+          <Answers key={picked.spot.id} locale={locale} spotId={picked.spot.id} answered={saved} position={picked.position} onSaved={setSaved} />
         </section>
         <p><button type="button" className="button" onClick={() => { setPicked(null); setNear(null); setSaved(false); }} data-testid="report-next">{t.report.next}</button></p>
       </>

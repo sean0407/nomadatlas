@@ -6,7 +6,7 @@ import { walkMinutes } from "@/spots/rank";
 import type { Landmark } from "@/spots/types";
 import type { Locale } from "@/i18n/locales";
 import { getCopy } from "@/i18n";
-import type { MapPoint } from "./StreetMap";
+import type { MapPoint } from "./mapPoints";
 
 const SIZE = 340;
 const MID = SIZE / 2;
