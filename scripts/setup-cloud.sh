@@ -6,20 +6,23 @@ cd "$(dirname "$0")/.."
 
 NEON="npx -y neonctl@9"
 
-echo "1/4 登入 Neon（資料庫，免費方案）"
+echo "1/5 登入 Neon（資料庫，免費方案）"
 $NEON me >/dev/null 2>&1 || $NEON auth
 
-echo "2/4 登入 Cloudflare（網站，免費方案）"
+echo "2/5 登入 Cloudflare（網站，免費方案）"
 npx wrangler whoami --json >/dev/null 2>&1 || npx wrangler login
 
-echo "3/4 建立資料庫，寫入地點清單"
+echo "3/5 建立資料庫，寫入地點清單"
 if [ ! -f .neon ]; then
   $NEON projects create --name nomadatlas --region-id aws-ap-southeast-1 --set-context --no-secrets >/dev/null
 fi
 npm run -s db -- migrate
 npm run -s db -- sync
 
-echo "4/4 讓網站連得到資料庫"
+echo "4/5 讓網站連得到資料庫"
 npx tsx scripts/hyperdrive.ts
 
-echo "設定完成。接下來執行 npm run deploy 上線。"
+echo "5/5 寫入正式網址"
+npx tsx scripts/site-url.ts
+
+echo "設定完成。接下來提交 wrangler.jsonc 與 site.json，推送後等線上測試通過，再執行 npm run deploy 上線。"

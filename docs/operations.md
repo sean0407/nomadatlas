@@ -11,7 +11,7 @@ npm run setup
 
 `npm run setup` 會各開一次瀏覽器讓你登入，然後建立資料庫、寫入地點清單，並讓網站連得到資料庫。連線密碼直接由 Neon 交給 Cloudflare，不會顯示、也不會存成檔案。
 
-把 `site.json` 的網址改成正式網址，提交並推送到 GitHub。
+它也會把 Cloudflare 的免費網址寫進 `site.json`。用自己的網域時，改成自己的網址。最後提交 `wrangler.jsonc` 與 `site.json`，推送到 GitHub。
 
 ## 每次上線
 
