@@ -121,6 +121,8 @@ describe("省著用免費資料庫", () => {
     expect(network("2001:0DB8:0001:0002:bbbb:0:0:9")).toBe("2001:db8:1:2");
     expect(network("2001:db8::1")).toBe("2001:db8:0:0");
     expect(network("::1")).toBe("0:0:0:0");
+    expect(network("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(network("0:0:0:0:0:FFFF:203.0.113.7")).toBe("203.0.113.7");
   });
 });
 

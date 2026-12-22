@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { HERE, noOverflow, pickIds, S, spotId, taipeiTime, url, visitor } from "./data";
+import { freeze, HERE, noOverflow, pickIds, S, spotId, taipeiTime, url, visitor } from "./data";
 
 test.describe("坐下來工作", () => {
   test("同意定位：2 次點擊看到 3 個推薦與理由，已確認的排前面；位置不送出", async ({ browser }, info) => {
@@ -131,8 +131,12 @@ test.describe("工作中間要開會", () => {
   });
 
   test("已經過去的時間會提醒，不當成時間條件", async ({ page }) => {
-    await page.goto(`/en?mode=meet&at=${encodeURIComponent(taipeiTime(-120))}`);
-    await expect(page.locator("#at-hint")).toContainText(/passed|already/i);
+    await freeze(page, "15:00");
+    await page.goto("/en?mode=meet&at=13:00");
+    await expect(page.getByTestId("at-past")).toContainText(/passed|already/i);
+    await page.goto("/en?mode=meet&at=17:00");
+    await expect(page.getByTestId("at")).toHaveValue("17:00");
+    await expect(page.getByTestId("at-past")).toHaveCount(0);
   });
 });
 
@@ -163,9 +167,10 @@ test.describe("讀不到資料", () => {
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => null;
     });
-    await page.goto("/en?near=daan");
+    await page.goto("/en?near=mrt-zhongxiao-fuxing");
     await expect(page.getByTestId("pick")).toHaveCount(3);
     await expect(page.getByTestId("spot-chart")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("map-failed")).toBeVisible();
   });
 });
 

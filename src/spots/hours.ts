@@ -53,6 +53,18 @@ export type OpenState =
   /** minutesLeft＝離打烊還有幾分鐘 */
   | { state: "open"; minutesLeft: number; close: string };
 
+/** 從現在起連續營業到 minutes 分鐘後（到那一刻才打烊也算）。中途打烊再開門不算；有一段不知道就回傳 null */
+export function staysOpen(h: Hours | null, now: Date, minutes: number): boolean | null {
+  for (let t = 0; ;) {
+    const s = openState(h, new Date(now.getTime() + t * 60_000));
+    if (s.state === "unknown") return null;
+    if (s.state === "closed") return false;
+    // 寫成 00:00–23:59 的是整天營業，隔天 00:00 接著算
+    t += s.minutesLeft + (s.close === "23:59" ? 1 : 0);
+    if (t >= minutes) return true;
+  }
+}
+
 /** 現在有沒有開（台北時間；close 早於 open 代表開到隔天） */
 export function openState(h: Hours | null, now: Date): OpenState {
   if (!h) return { state: "unknown" };

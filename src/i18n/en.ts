@@ -193,7 +193,7 @@ export const en = {
     notSure: "Not sure",
     yours: "You’ve answered about this place before. Sending again replaces your last answers.",
     remove: "Delete my answers",
-    removed: "Your answers about this place are deleted.",
+    removed: "The answers and problem reports you sent from this page are deleted.",
     q: {
       outlets: "Are there power outlets you can use?",
       wifi: "Is there Wi-Fi for customers or visitors?",

@@ -73,11 +73,11 @@ function freshHours(rows: IntroRow[], now: Date): Pick<Live, "hours" | "hoursFro
 
 const toIssue = (r: { kind: Issue; n: number; last: Date }): IssueReport => ({ kind: r.kind, n: r.n, last: r.last.toISOString() });
 
-/** 所有有人回報過的地點，加上管理者隱藏的地點 */
+/** 所有有人回報過的地點，加上管理者隱藏與已經停用的地點（瀏覽器裡的清單可能還是舊的） */
 export async function fetchLive(sql: Sql, now: Date): Promise<{ rows: LiveRow[]; hidden: string[] }> {
   const [reports, intros, issues, hidden] = await Promise.all([
     reportRows(sql, now), introRows(sql), issueRows(sql, now),
-    sql<{ id: string }[]>`select id from public.spots where hidden_at is not null order by id`,
+    sql<{ id: string }[]>`select id from public.spots where hidden_at is not null or not active order by id`,
   ]);
   const by = new Map<string, { reports: ReportRow[]; intros: IntroRow[]; issues: IssueReport[] }>();
   const at = (id: string) => {

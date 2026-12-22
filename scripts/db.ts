@@ -6,17 +6,15 @@
  *   npm run db -- sync [--allow-shrink]    把 data/places.json 寫進資料庫
  *   npm run db -- backup                   備份成 backups/<時間>.json（不進 git）
  *   npm run db -- restore <檔案>           還原到空的資料庫
- *   npm run db -- rollback --host <主機>    復原最後一次結構變更：會刪掉那些資料表的內容。先自動備份；主機名稱要和目前連線的相同
+ *   npm run db -- rollback --target <主機/資料庫>    復原最後一次結構變更：會刪掉那些資料表的內容。先自動備份；要和目前連線的相同
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { backup, migrate, pending, restore, rollback, type Backup } from "../src/server/maintenance";
-import type { Sql } from "../src/server/store";
 import { syncPlaces } from "../src/server/sync";
 import type { PlacesFile } from "../src/spots/places";
 import { connect, main } from "./connection";
 
-async function save(sql: Sql) {
-  const b = await backup(sql, new Date());
+function save(b: Backup) {
   mkdirSync("backups", { recursive: true });
   const file = `backups/${b.at.replace(/[:.]/g, "-")}.json`;
   writeFileSync(file, JSON.stringify(b), { mode: 0o600 });
@@ -35,16 +33,15 @@ main(async () => {
       console.log("結構已經是最新的");
     }
     if (cmd === "rollback") {
-      if (args[0] !== "--host" || args[1] !== sql.target) throw new Error(`會刪掉這個資料庫的資料表與內容。確定的話執行：npm run db -- rollback --host ${sql.target}`);
-      await save(sql);
-      console.log((await rollback(sql)) ?? "沒有可以復原的");
+      if (args[0] !== "--target" || args[1] !== sql.target) throw new Error(`會刪掉這個資料庫的資料表與內容。確定的話執行：npm run db -- rollback --target ${sql.target}`);
+      console.log((await rollback(sql, save, new Date())) ?? "沒有可以復原的");
     }
     if (cmd === "sync") {
       const f = JSON.parse(readFileSync(process.env.PLACES_FILE ?? "data/places.json", "utf8")) as PlacesFile;
       const r = await syncPlaces(sql, f, { allowShrink: args.includes("--allow-shrink") });
       console.log(`地點 ${r.spots} 個：新增 ${r.inserted}、更新 ${r.updated}、停用 ${r.deactivated}`);
     }
-    if (cmd === "backup") await save(sql);
+    if (cmd === "backup") save(await backup(sql, new Date()));
     if (cmd === "restore") {
       const r = await restore(sql, JSON.parse(readFileSync(args[0] ?? "", "utf8")) as Backup);
       console.log(Object.entries(r).map(([k, n]) => `${k} ${n}`).join("、"));

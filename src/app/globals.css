@@ -45,6 +45,11 @@ body {
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
   overflow-x: hidden;
+  overflow-wrap: break-word;
+}
+
+h1 {
+  overflow-wrap: anywhere;
 }
 
 a {

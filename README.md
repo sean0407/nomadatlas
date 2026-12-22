@@ -18,7 +18,7 @@ Every condition says who confirmed it, when, and whether they were there. If nob
 
 ## Privacy
 
-- When you look for a place, your location is only used in your browser. It is never sent to the server or put in the address.
+- When you look for a place, your exact location is only used in your browser. It is never sent to the server or put in the address.
 - When you report from a place, your location is sent once to check that you are there. It is not stored or logged.
 - No analytics scripts and no third-party requests. The street map is served from this site.
 

@@ -16,12 +16,28 @@ export function connectionString(): string {
   }
 }
 
+export interface Target {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+}
+
+/** 連線字串指向哪裡（不含密碼） */
+export function targetOf(url: string): Target {
+  const u = new URL(url);
+  return { host: u.hostname, port: Number(u.port || 5432), database: decodeURIComponent(u.pathname.slice(1)), user: decodeURIComponent(u.username) };
+}
+
+/** Cloudflare 上的連線是不是同一個資料庫；少了任何一項都當作不是 */
+export const sameTarget = (a: Partial<Target> | undefined, b: Target) => !!a && a.host === b.host && Number(a.port) === b.port && a.database === b.database && a.user === b.user;
+
 /** 連線前先說明是哪一個資料庫（不含帳號密碼），避免對著錯的資料庫下指令 */
 export function connect() {
   const url = connectionString();
-  const { hostname, pathname } = new URL(url);
-  console.error(`資料庫：${pathname.slice(1)}（${hostname}，${process.env.DATABASE_URL ? "來自 DATABASE_URL" : "Neon 專案"}）`);
-  return Object.assign(postgres(url, { max: 1, onnotice: () => {} }), { target: hostname });
+  const { host, database } = targetOf(url);
+  console.error(`資料庫：${database}（${host}，${process.env.DATABASE_URL ? "來自 DATABASE_URL" : "Neon 專案"}）`);
+  return Object.assign(postgres(url, { max: 1, onnotice: () => {} }), { target: `${host}/${database}` });
 }
 
 /** 命令列入口共用：錯誤只印訊息，不印出可能含連線資訊的物件 */

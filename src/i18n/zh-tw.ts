@@ -188,7 +188,7 @@ export const zhTw: Copy = {
     notSure: "不確定",
     yours: "你回答過這個地方。再送出一次，會取代上次的回答。",
     remove: "刪除我的回答",
-    removed: "你對這個地方的回答都已經刪除。",
+    removed: "你在這一頁送出的回答與問題回報已經刪除。",
     q: {
       outlets: "這裡有插座可以用嗎？",
       wifi: "這裡有給客人用的 Wi-Fi 嗎？",

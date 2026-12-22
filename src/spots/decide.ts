@@ -2,7 +2,7 @@
 // 和排序一樣在瀏覽器裡計算，使用者的位置與會議時間都不會送到伺服器。
 import { haversineKm } from "@/lib/geo";
 import { RULES, type Mode, type Question, type Stay } from "./config";
-import { openState, taipeiNow } from "./hours";
+import { openState, staysOpen, taipeiNow } from "./hours";
 import { isFlagged, rankSpots, walkMinutes, type Origin, type Pick } from "./rank";
 import type { SpotLite } from "./types";
 
@@ -82,26 +82,36 @@ function alternate(rooms: Pick[]): Pick[] {
   return i > 1 ? [rooms[0]!, rooms[i]!, ...rooms.filter((_, k) => k !== 0 && k !== i)] : rooms;
 }
 
-function splits(work: Pick[], rooms: Pick[], ask: Ask, untilMeeting: number | null, fromOrigin: boolean): Option[] {
-  // 知道開會時間時，要能待到出發去開會；不知道時，用使用者選的停留時間判斷
-  const usable = untilMeeting === null ? work.filter((p) => p.open.state !== "closed")
-    : work.filter((p) => p.open.state === "unknown" || (p.open.state === "open" && p.open.minutesLeft >= untilMeeting - RULES.meetingBufferMinutes)).map((p) => ({ ...p, closesEarly: false }));
-  const best = usable[0];
-  if (!best) return [];
+function splits(work: Pick[], allRooms: Pick[], ask: Ask, untilMeeting: number | null, fromOrigin: boolean, now: Date): Option[] {
+  const rooms = allRooms.filter((r) => r.open.state !== "closed");
+  if (!rooms.length) return [];
+  /** 配上最近的會議室；太遠、時間不夠或等不到出發就打烊時回傳 null */
+  const pair = (pick: Pick) => {
+    if (pick.open.state === "closed") return null;
+    let room = rooms[0]!, between = Infinity;
+    for (const r of rooms) {
+      const m = metersBetween(pick.spot, r.spot);
+      if (m < between) [room, between] = [r, m];
+    }
+    if (between > RULES.splitMaxMeters) return null;
+    const walk = walkMinutes(between);
+    if (untilMeeting !== null) {
+      const leave = untilMeeting - walk - RULES.meetingBufferMinutes;
+      if (leave - (fromOrigin ? pick.walkMinutes : 0) < RULES.splitMinMinutes || staysOpen(pick.spot.hours, now, leave) === false) return null;
+    }
+    return { total: (fromOrigin ? pick.meters : 0) + between, option: { kind: "split" as const, pick, room, between, leave: ask.at ? leaveAt(ask.at, walk) : null } };
+  };
+  // 知道開會時間時只要待到出發，不管使用者選的停留時間會不會待滿
+  const order = untilMeeting === null ? work : work.map((p) => ({ ...p, closesEarly: false })).sort((a, b) => a.tier - b.tier || a.score - b.score);
   // 條件一樣符合的地方裡，挑總共走最少路的；條件比較差的不會因為離會議室近就插到前面
-  const pool = usable.filter((p) => p.tier === best.tier && p.score === best.score && p.closesEarly === best.closesEarly).slice(0, 40);
+  const pool: NonNullable<ReturnType<typeof pair>>[] = [];
+  for (const p of order) {
+    const best = pool[0]?.option.pick;
+    if (pool.length === 40 || (best && (p.tier !== best.tier || p.score !== best.score || p.closesEarly !== best.closesEarly))) break;
+    const x = pair(p);
+    if (x) pool.push(x);
+  }
   return pool
-    .flatMap((pick) => {
-      const near = rooms
-        .filter((r) => r.open.state !== "closed")
-        .map((room) => ({ room, between: metersBetween(pick.spot, room.spot) }))
-        .sort((a, b) => a.between - b.between)[0];
-      if (!near || near.between > RULES.splitMaxMeters) return [];
-      const walk = walkMinutes(near.between);
-      const there = fromOrigin ? pick.walkMinutes : 0;
-      if (untilMeeting !== null && untilMeeting - there - walk - RULES.meetingBufferMinutes < RULES.splitMinMinutes) return [];
-      return [{ total: (fromOrigin ? pick.meters : 0) + near.between, option: { kind: "split" as const, pick, room: near.room, between: near.between, leave: ask.at ? leaveAt(ask.at, walk) : null } }];
-    })
     .sort((a, b) => a.total - b.total || a.option.pick.spot.id.localeCompare(b.option.pick.spot.id))
     .slice(0, 8)
     .map((x) => x.option);
@@ -125,16 +135,16 @@ export function decide(p: { places: readonly SpotLite[]; all: readonly SpotLite[
   const rooms = alternate(rankRooms(p.all, origin, now, meeting));
   const needs = ask.needs.filter((q) => q !== "calls");
   const max = RULES.searchRadii.length;
-  // 開會那時要有營業。只要開會時人是那時才去，所以整個用開會時間判斷；邊工作邊等的，現在和那時都要開著
-  const callable = seats.filter((s) => okForCalls(s) && !(meeting && openState(s.hours, meeting).state === "closed"));
+  // 開會那時要有營業。只要開會時人是那時才去，所以整個用開會時間判斷；邊工作邊等的，從現在到那時都要開著
+  const callable = seats.filter((s) => okForCalls(s) && !(meeting && openState(s.hours, meeting).state === "closed") && !(ask.mode === "mix" && known !== null && staysOpen(s.hours, now, known) === false));
   const calls = (ask.mode === "mix" ? rankSpots(callable, origin, ["calls", ...needs], ask.stay, now) : rankSpots(callable, origin, ["calls"], 60, meeting ?? now)).filter((x) => x.tier < max);
   const found = { hasCalls: calls.length > 0, hasRooms: rooms.length > 0, roomsClosed: !rooms.length && meeting !== null && rankRooms(p.all, origin, now, null).length > 0 };
 
-  const rent = (kind: "room" | "meet"): Option[] =>
+  const rent = (kind: "room" | "meet", rooms: Pick[]): Option[] =>
     rooms.map((pick, i) => ({ kind, pick, rank: i === 0 ? "nearest" : i === 1 && pick.spot.paid!.operator !== rooms[0]!.spot.paid!.operator ? "other" : "more" }));
 
   if (ask.mode === "meet") {
-    const byRoom = rent("meet");
+    const byRoom = rent("meet", rooms);
     const byCalls: Option[] = calls.map((pick) => ({ kind: "calls", pick }));
     return { ...found, options: [...byRoom.slice(0, 1), ...byCalls.slice(0, 1), ...weave([byRoom.slice(1), byCalls.slice(1)])] };
   }
@@ -143,8 +153,9 @@ export function decide(p: { places: readonly SpotLite[]; all: readonly SpotLite[
     ...found,
     options: weave<Option>([
       calls.map((pick) => ({ kind: "one", pick })),
-      splits(work, rooms, { ...ask, at }, known, p.fromOrigin),
-      rent("room"),
+      splits(work, rooms, { ...ask, at }, known, p.fromOrigin, now),
+      // 整段時間都租：從現在到開會都要在可以訂的時段裡
+      rent("room", known === null ? rooms : alternate(rooms.filter((r) => staysOpen(r.spot.paid!.hours, now, known) !== false).sort((a, b) => Number(isFlagged(a.spot)) - Number(isFlagged(b.spot)) || a.meters - b.meters))),
     ]),
   };
 }

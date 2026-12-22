@@ -77,12 +77,16 @@ export function SpotChart({ locale, origin, points, landmarks, rings }: { locale
             <text x={MID + 9} y={MID - 6} className="spot-chart__label">{t.chart.here}</text>
           </g>
         ) : null}
-        {marks.map((k, i) => (
-          <g key={i}>
-            {points[i]!.room ? <rect x={k.x - 12} y={k.y - 12} width={24} height={24} rx={3} className="spot-chart__pick" /> : <circle cx={k.x} cy={k.y} r={12} className="spot-chart__pick" />}
+        {marks.map((k, i) => {
+          // 合併的標記（例如「2、3」）比較寬
+          const w = Math.max(24, String(points[i]!.n).length * 12 + 6);
+          return (
+          <g key={points[i]!.id}>
+            <rect x={k.x - w / 2} y={k.y - 12} width={w} height={24} rx={points[i]!.room ? 3 : 12} className="spot-chart__pick" />
             <text x={k.x} y={k.y + 5} textAnchor="middle" className="spot-chart__num">{points[i]!.n}</text>
           </g>
-        ))}
+          );
+        })}
       </svg>
       <p className="hint">{rings ? t.chart.note : t.chart.noteDistrict}</p>
     </div>

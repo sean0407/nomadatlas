@@ -16,7 +16,7 @@ import type { MapPoint } from "./mapPoints";
 const isRoom = (o: Option) => o.kind === "room" || o.kind === "meet";
 
 export function optionPoints(o: Option, n: number): MapPoint[] {
-  const at = (s: SpotLite, room: boolean): MapPoint => ({ n, lat: s.lat, lon: s.lon, room });
+  const at = (s: SpotLite, room: boolean): MapPoint => ({ id: s.id, n, lat: s.lat, lon: s.lon, room });
   return o.kind === "split" ? [at(o.pick.spot, false), at(o.room.spot, true)] : [at(o.pick.spot, isRoom(o))];
 }
 

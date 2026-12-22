@@ -55,6 +55,9 @@ export function device(req: Request): { token: string; setCookie: string | null 
 /** 同一條網路的 IPv6 位址有非常多個，頻率限制以前 64 位元（一個家用或公司網路）計算 */
 export function network(ip: string): string {
   if (!ip.includes(":")) return ip;
+  // 用 IPv6 格式寫的 IPv4（::ffff:203.0.113.7），以裡面的 IPv4 計算
+  const v4 = /^(?:0*:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1]!;
   const [head = "", tail] = ip.toLowerCase().split("::") as [string, string | undefined];
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];

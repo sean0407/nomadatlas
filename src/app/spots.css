@@ -212,8 +212,7 @@
   min-width: 0;
 }
 
-.pick h2,
-.spot h1 {
+.pick h2 {
   overflow-wrap: anywhere;
 }
 

@@ -82,6 +82,30 @@ describe("工作，中間要開會", () => {
     expect(run([shuts], { at: "16:00" }).hasCalls).toBe(false);
     expect(run([shuts], { at: "14:00" }).hasCalls).toBe(true);
   });
+  it("工作的地方只要開到出發時間（扣掉走路與預留），不必開到開會前 10 分鐘", () => {
+    const until = (close: string) => cafe(1, 0, { hours: { weekday: { open: "08:00", close }, weekend: null } });
+    const walk = walkMinutes(800);
+    expect(walk).toBeGreaterThan(5);
+    const leave = leaveAt("16:00", walk);
+    expect(show(run([until(leave), room(10, 800)], { at: "16:00" }))).toEqual(["split:1>10", "room:10"]);
+    expect(show(run([until("15:20"), room(10, 800)], { at: "16:00" }))).toEqual(["room:10"]);
+  });
+  it("分數最高的地方來不及時，換成下一個可行的，不會整個消失", () => {
+    const shuts = cafe(1, 100, { facts: { outlets: fact() }, hours: { weekday: { open: "08:00", close: "13:00" }, weekend: null } });
+    expect(show(run([shuts, cafe(2, 200), room(10, 400)], { at: "16:00", needs: ["outlets"] }))).toEqual(["split:2>10", "room:10"]);
+  });
+  it("邊工作邊等開會的地方，中途不能打烊；只要開會時不受影響", () => {
+    const late = new Date("2026-12-22T15:00:00Z"); // 台北 23:00
+    const all = [cafe(1, 100, { facts: { calls: fact() }, hours: { weekday: { open: "07:00", close: "23:30" }, weekend: null } })];
+    const at = (mode: "mix" | "meet") => show(decide({ places: all, all, origin: HERE, ask: { mode, needs: [], stay: 120, at: "08:00" }, now: late, fromOrigin: true }));
+    expect(at("mix")).toEqual([]);
+    expect(at("meet")).toEqual(["calls:1"]);
+  });
+  it("整段時間都租的會議室，現在就要能訂；走過去開會的只看開會時間", () => {
+    const pm = room(10, 400, "happ", { hours: { weekday: { open: "14:00", close: "20:00" }, weekend: null } });
+    expect(show(run([cafe(1, 100), pm], { at: "16:00" }))).toEqual(["split:1>10"]);
+    expect(show(run([cafe(1, 100), pm, room(11, 600)], { at: "16:00" }))).toEqual(["split:1>10", "room:11"]);
+  });
   it("條件比較符合的地方優先，不會因為離會議室近就換成條件差的", () => {
     const needs: Question[] = ["outlets"];
     expect(show(run([cafe(1, 900, { facts: { outlets: fact() } }), cafe(2, 350), room(10, 400)], { needs }))[0]).toBe("split:1>10");

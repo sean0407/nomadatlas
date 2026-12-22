@@ -75,7 +75,17 @@ describe("資料庫結構", () => {
   it("重複套用沒有作用；復原後可以重新套用", async () => {
     expect(await migrate(sql)).toEqual([]);
     expect(await pending(sql)).toEqual([]);
-    expect(await rollback(sql)).toBe("0001_init.sql");
+    // 復原途中送進來的寫入：要嘛在備份裡，要嘛失敗，不能說存好了卻不見
+    let late: Promise<string> | undefined;
+    let kept: Backup | undefined;
+    const name = await rollback(sql, async (b) => {
+      kept = b;
+      late = sql`insert into public.daily_counts (day, name, n) values ('2026-01-01', 'place', 1)`.then(() => "stored", () => "failed");
+      await new Promise((r) => setTimeout(r, 300));
+    }, new Date());
+    expect(name).toBe("0001_init.sql");
+    expect(kept?.migrations).toEqual(["0001_init.sql"]);
+    expect(await late).toBe("failed");
     expect(await pending(sql)).toEqual(["0001_init.sql"]);
     expect((await sql`select 1 from pg_tables where schemaname = 'public' and tablename <> 'schema_migrations'`).length).toBe(0);
     expect(await migrate(sql)).toEqual(["0001_init.sql"]);

@@ -1,5 +1,6 @@
 // 地圖上的標記。
 export interface MapPoint {
+  id: string;
   /** 對應清單裡的第幾個選擇；地點頁只有一個點，不標號 */
   n: number | string;
   lat: number;
@@ -11,9 +12,9 @@ export interface MapPoint {
 export function mergePoints(points: readonly MapPoint[], comma: string): MapPoint[] {
   const by = new Map<string, MapPoint>();
   for (const p of points) {
-    const key = `${p.lat},${p.lon},${p.room}`;
-    const same = by.get(key);
-    by.set(key, same ? { ...same, n: `${same.n}${comma}${p.n}` } : p);
+    const same = by.get(p.id);
+    // 又能坐又有會議室的地方，只要有一個選擇是去開會就畫成方形
+    by.set(p.id, same ? { ...same, n: `${same.n}${comma}${p.n}`, room: same.room || p.room } : p);
   }
   return [...by.values()];
 }

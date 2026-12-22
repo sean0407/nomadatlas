@@ -32,6 +32,10 @@ export function PlacePage({ locale }: { locale: Locale }) {
 
 function Missing({ locale }: { locale: Locale }) {
   const t = getCopy(locale);
+  // 剛被隱藏的地點，標題原本是店名
+  useEffect(() => {
+    document.title = `${t.place.notFound} | ${BRAND}`;
+  }, [t]);
   return (
     <>
       <h1 data-testid="place-missing">{t.place.notFound}</h1>
@@ -186,7 +190,7 @@ function Place({ locale, spot, all }: { locale: Locale; spot: SpotLite; all: Spo
         </section>
       ) : null}
       <StreetMap locale={locale} start={null} center={spot} landmarks={all.landmarks} lines={[]}
-        points={[{ n: "", lat: spot.lat, lon: spot.lon, room: isRoom }]} />
+        points={[{ id: spot.id, n: "", lat: spot.lat, lon: spot.lon, room: isRoom }]} />
       {chunk ? <p className="hint">{t.place.source(chunk.release)} <Link href={`/${locale}/sources`}>{t.place.sourceLink}</Link></p> : null}
       <p><Link href={`/${locale}`}>{t.place.back}</Link></p>
     </>

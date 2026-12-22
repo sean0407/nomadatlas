@@ -32,6 +32,10 @@ function loadLibrary(): Promise<Maplibre> {
   return library;
 }
 
+/** 每次都建立新的畫布來測試會佔用瀏覽器有限的繪圖資源，所以只測一次 */
+let webgl: boolean | null = null;
+const hasWebgl = () => (webgl ??= !!document.createElement("canvas").getContext("webgl2"));
+
 const FONT = ["Atkinson Hyperlegible Next Variable", "PingFang TC", "Noto Sans TC", "sans-serif"];
 
 function style(locale: Locale, landmarks: Landmark[], lines: [Origin, Origin][]): StyleSpecification {
@@ -76,8 +80,9 @@ interface Props {
   landmarks: Landmark[];
 }
 
-export function StreetMap({ locale, start, center, points, lines, landmarks }: Props) {
+export function StreetMap({ locale, start, center, points: all, lines, landmarks }: Props) {
   const t = getCopy(locale);
+  const points = mergePoints(all, locale === "en" ? ", " : "、");
   const box = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   // 內容一樣就不重建地圖（父層每 30 秒會重新計算一次）
@@ -90,7 +95,7 @@ export function StreetMap({ locale, start, center, points, lines, landmarks }: P
     void loadLibrary().then((m) => {
       if (gone || !box.current) return;
       // 沒有 WebGL 時地圖程式不會丟出錯誤，只會留下空白
-      if (!document.createElement("canvas").getContext("webgl2")) throw new Error("webgl");
+      if (!hasWebgl()) throw new Error("webgl");
       if (typeof DecompressionStream === "undefined") throw new Error("gzip"); // 解不開圖磚
       const touch = window.matchMedia("(pointer: coarse)").matches;
       const bounds = new m.LngLatBounds();
@@ -122,7 +127,7 @@ export function StreetMap({ locale, start, center, points, lines, landmarks }: P
         dot.className = "map-dot";
         new m.Marker({ element: dot }).setLngLat([start.lon, start.lat]).addTo(map);
       }
-      for (const p of mergePoints(points, locale === "en" ? ", " : "、")) {
+      for (const p of points) {
         const e = document.createElement("div");
         e.className = p.room ? "map-mark map-mark--room" : "map-mark";
         e.textContent = String(p.n);

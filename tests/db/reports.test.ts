@@ -175,5 +175,5 @@ it("全站清單的查詢結果不隨回報人數變多；隱藏或停用的地�
   await sql`update public.spots set hidden_at = now() where id = ${SPOT}`;
   expect(await fetchLive(sql, later(1))).toEqual({ rows: [], hidden: [SPOT] });
   await sql`update public.spots set hidden_at = null, active = false where id = ${SPOT}`;
-  expect((await fetchLive(sql, later(1))).rows).toEqual([]);
+  expect(await fetchLive(sql, later(1))).toEqual({ rows: [], hidden: [SPOT] });
 });

@@ -11,6 +11,7 @@ result=$(gh run list --workflow ci.yml --commit "$commit" --limit 1 --json concl
 [ "$result" = "success" ] || { echo "GitHub 線上測試還沒通過（$result）"; exit 1; }
 
 npm run -s db -- status
+npx tsx scripts/hyperdrive.ts --check
 
 SITE_URL=$(node -p 'require("./site.json").url')
 export SITE_URL
