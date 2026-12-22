@@ -37,7 +37,7 @@ test("地點頁的標題是店名；分享預覽也是", async ({ request }) => 
   expect(html).toMatch(/<meta property="og:title" content="Fictional Huts Daan \| NomadAtlas"/);
   expect(await (await request.get(url(S.room, "zh-tw"))).text()).toContain("<title>虛構小屋 大安館 | NomadAtlas</title>");
   const long = await request.get(url(S.long));
-  expect(await long.text()).toContain("&amp; Coworking"); // 店名有特殊字元時不會變成標籤
+  expect(await long.text()).toContain("&amp;Coworking"); // 店名有特殊字元時不會變成標籤
   expect(long.headers()["content-security-policy"]).toBe(SECURITY_HEADERS["Content-Security-Policy"]);
 });
 

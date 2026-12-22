@@ -48,7 +48,10 @@ body {
   overflow-wrap: break-word;
 }
 
-h1 {
+/* 標題裡有店名，可能很長又沒有空格；anywhere 在網格與彈性排版裡也會縮小 */
+h1,
+h2,
+h3 {
   overflow-wrap: anywhere;
 }
 

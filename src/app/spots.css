@@ -212,10 +212,6 @@
   min-width: 0;
 }
 
-.pick h2 {
-  overflow-wrap: anywhere;
-}
-
 .pick h2 a {
   color: var(--ink);
   text-decoration-color: var(--depth);

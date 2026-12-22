@@ -3,7 +3,7 @@ import { away, HERE, spotId } from "../fixtures/spots";
 
 /** 測試資料庫裡虛構地點的編號 */
 export const S = { confirmed: 1, mentioned: 2, stale: 3, conflict: 4, none: 5, callable: 6, pool: 100, long: 300, room: 400, roomSeat: 401, roomLong: 403 };
-export const LONG_NAME = "虛構超級長店名手沖咖啡與自家烘焙甜點工作室兼共享閱讀空間 TheExtremelyLongFictionalRoasteryAndCoworkingCafé Taipei";
+export const LONG_NAME = "虛構超級長店名手沖咖啡與自家烘焙甜點工作室兼共享閱讀空間 TheExtremelyLongFictionalRoastery&CoworkingCafé Taipei";
 export { HERE, spotId };
 export const DB_URL = process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:5432/nomadatlas_test";
 
