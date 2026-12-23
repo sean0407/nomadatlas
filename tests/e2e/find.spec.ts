@@ -108,12 +108,12 @@ test.describe("坐下來工作", () => {
     await expect(page.locator("[data-testid=pick][data-open=true]")).toHaveCount(1);
     await openPick(page, 1);
     await expect(page.locator("button.map-mark[data-active]")).toHaveText("2");
-    // 第二批裡最近的，不能也說「離你最近」；換位置後焦點在標題
-    await expect(page.getByTestId("why").getByText("離你最近", { exact: true })).toHaveCount(1);
+    // 第二批裡最近的，不能也說「離車站最近」；換位置後焦點在標題
+    await expect(page.getByTestId("why").getByText("離車站最近", { exact: true })).toHaveCount(1);
     await expect(page.getByTestId("pick").nth(1).getByTestId("go-there")).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=25\.\d+,121\.\d+&travelmode=walking$/);
     await page.getByTestId("more").click();
     await expect(page.getByTestId("pick").first()).toBeVisible();
-    await expect(page.getByTestId("why").getByText("離你最近", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("why").getByText("離車站最近", { exact: true })).toHaveCount(0);
     await page.getByTestId("change-location").click();
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });

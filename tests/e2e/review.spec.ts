@@ -114,6 +114,8 @@ test("推薦卡片標明營業時間是介紹者提供的", async ({ browser }, 
     data.h = { [spotId(S.confirmed)]: [{ weekday: day, weekend: day }, false, new Date().toISOString()] };
     await r.fulfill({ response: res, json: data });
   });
+  // 固定在台北中午：晚上十點後跑，待兩小時會超過打烊時間，順序就不一樣
+  await page.clock.setFixedTime(new Date(`${new Date().toISOString().slice(0, 10)}T04:00:00Z`));
   await page.goto("/en?near=daan&needs=outlets");
   await expect.poll(async () => (await pickIds(page))[0]).toBe(S.confirmed);
   await expect(page.getByTestId("hours-from")).toHaveText("From an introducer");

@@ -9,8 +9,18 @@ import { NO_LIVE, type IssueReport, type Landmark, type Live, type SpotsData } f
 
 export interface Base {
   release: string;
-  /** [id, 店名, 類別序號, 行政區序號, 緯度, 經度]，近三千個所以用陣列 */
-  s: [string, string, number, number, number, number][];
+  /** 近三千個地點，每個欄位各存一串，壓縮後比逐筆存小四分之一。用 baseRows 讀 */
+  s: {
+    /** 全部 id 接在一起，每個 16 位元組，base64 */
+    id: string;
+    name: string[];
+    /** 類別序號、行政區序號 */
+    c: number[];
+    d: number[];
+    /** 緯度、經度，乘以十萬的整數（約 1 公尺） */
+    lat: number[];
+    lon: number[];
+  };
   /** 付費空間：[業者, 有會議室, 有座位, 可預訂時段, 英文名稱] */
   p: Record<string, [string, boolean, boolean, Hours | null, string]>;
   o: Record<string, Operator>;
@@ -36,12 +46,32 @@ export interface PlaceChunk {
   p: Record<string, [string, string | null, [string, string][], string?]>;
 }
 
-const round = (x: number) => Math.round(x * 1e5) / 1e5; // 約 1 公尺
+const E5 = 1e5;
+const round = (x: number) => Math.round(x * E5) / E5; // 約 1 公尺
+
+const packIds = (ids: string[]) => btoa(ids.map((id) => id.replace(/-/g, "").replace(/../g, (h) => String.fromCharCode(parseInt(h, 16)))).join(""));
+
+function unpackIds(packed: string): string[] {
+  const hex = Array.from(atob(packed), (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+  return (hex.match(/.{32}/g) ?? []).map((h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`);
+}
+
+/** 還原成一筆一筆的地點 */
+export const baseRows = ({ s }: Base) => unpackIds(s.id).map((id, i) => ({
+  id, name: s.name[i]!, category: CATEGORIES[s.c[i]!]!, district: DISTRICTS[s.d[i]!]!.id, lat: s.lat[i]! / E5, lon: s.lon[i]! / E5,
+}));
 
 export function buildBase(f: PlacesFile, operators: Record<string, Operator>): Base {
   return {
     release: f.release,
-    s: f.places.map((s) => [s.id, s.name, CATEGORIES.indexOf(s.category), DISTRICTS.findIndex((x) => x.id === s.district), round(s.lat), round(s.lon)]),
+    s: {
+      id: packIds(f.places.map((s) => s.id)),
+      name: f.places.map((s) => s.name),
+      c: f.places.map((s) => CATEGORIES.indexOf(s.category)),
+      d: f.places.map((s) => DISTRICTS.findIndex((x) => x.id === s.district)),
+      lat: f.places.map((s) => Math.round(s.lat * E5)),
+      lon: f.places.map((s) => Math.round(s.lon * E5)),
+    },
     p: Object.fromEntries(f.places.filter((s) => s.operator).map((s) => [s.id, [s.operator!, !!s.room, !!s.seat, s.bookable ?? null, s.nameEn ?? s.name]])),
     o: operators,
     m: f.landmarks.map((m) => ({ id: m.id, zh: m.zh, en: m.en, lat: round(m.lat), lon: round(m.lon) })),
@@ -76,12 +106,13 @@ export function unpack(b: Base, live: LivePayload | null): SpotsData {
   return {
     operators: b.o,
     landmarks: b.m,
-    spots: b.s.filter(([id]) => !hidden.has(id)).map(([id, name, c, d, lat, lon]) => {
+    spots: baseRows(b).filter((s) => !hidden.has(s.id)).map((s) => {
+      const { id } = s;
       const p = b.p[id];
       const h = live?.h[id];
       return {
         ...NO_LIVE,
-        id, name, category: CATEGORIES[c]!, district: DISTRICTS[d]!.id, lat, lon,
+        ...s,
         ...(p ? { nameEn: p[4] } : {}),
         paid: p ? { operator: p[0], room: p[1], seat: p[2], hours: p[3] } : null,
         facts: live?.f[id] ?? {},

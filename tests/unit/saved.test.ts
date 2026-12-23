@@ -56,7 +56,7 @@ describe("儲存地點", () => {
 });
 
 describe("地點資料載入", () => {
-  const base = { release: "test", s: [[id(1), "虛構一", 0, 4, 25, 121.5]], p: {}, o: {}, m: [] };
+  const base = { release: "test", s: { id: Buffer.from(id(1).replace(/-/g, ""), "hex").toString("base64"), name: ["虛構一"], c: [0], d: [4], lat: [2500000], lon: [12150000] }, p: {}, o: {}, m: [] };
   const live = (x: string[] = []) => ({ f: {}, h: {}, i: [], q: {}, x });
 
   it("載入途中有寫入：馬上再抓一次，不留著舊資料", async () => {

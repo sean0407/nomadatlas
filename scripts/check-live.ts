@@ -1,5 +1,5 @@
 // 線上檢查：只讀取，不寫入任何資料。用法：npx tsx scripts/check-live.ts <網址>
-import type { Base, LivePayload } from "../src/spots/payload";
+import { baseRows, type Base, type LivePayload } from "../src/spots/payload";
 import { SECURITY_HEADERS } from "../src/server/headers";
 import { main } from "./connection";
 
@@ -22,10 +22,11 @@ main(async () => {
     }
   }
   const base = (await (await get("/data/base.json")).json()) as Base;
-  check(`地點清單（${base.s.length} 個）`, base.s.length > 1000);
+  const rows = baseRows(base);
+  check(`地點清單（${rows.length} 個）`, rows.length > 1000);
   const live = await get("/api/spots");
   check("資料庫連得上，讀得到回報內容", live.ok && Array.isArray(((await live.json()) as LivePayload).i));
-  const [id, name] = base.s[0]!;
+  const { id, name } = rows[0]!;
   const place = await get(`/zh-tw/place?id=${id}`);
   const escaped = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   check("地點頁標題有店名", place.status === 200 && (await place.text()).includes(`<title>${escaped}`));

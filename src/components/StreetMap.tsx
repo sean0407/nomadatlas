@@ -1,7 +1,6 @@
 "use client";
 // 街道圖：圖磚是自己網站上的靜態檔（scripts/fetch-tiles.ts 產生），不向任何外部地圖服務請求，別人看不到使用者在找哪裡。
 // 需要時才載入地圖程式；瀏覽器不支援或載入失敗時改用示意圖。
-import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { StyleSpecification } from "maplibre-gl";
 import { getCopy } from "@/i18n";
@@ -11,11 +10,11 @@ import type { Landmark } from "@/spots/types";
 import { mergePoints, type MapPoint } from "./mapPoints";
 import { SpotChart } from "./SpotChart";
 
-type Maplibre = typeof import("maplibre-gl");
+type Maplibre = typeof import("./maplibre");
 let library: Promise<Maplibre> | null = null;
 
 function loadLibrary(): Promise<Maplibre> {
-  library ??= import("maplibre-gl").then((m) => {
+  library ??= import("./maplibre").then((m) => {
     m.setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
     // 圖磚以 gzip 檔存放，下載後在瀏覽器解開
     m.addProtocol("tiles", async (req, abort) => {

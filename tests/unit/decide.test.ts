@@ -1,9 +1,10 @@
 /** 直接給決定：會議時間、會議室、先工作再走過去，以及送到瀏覽器的資料格式。地點全部虛構。 */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { RULES, type Question } from "@/spots/config";
 import { decide, leaveAt, minutesUntil, parseAt, type Ask } from "@/spots/decide";
-import { buildBase, buildChunks, packLive, unpack } from "@/spots/payload";
-import { preparePlaces, type SpacesFile } from "@/spots/places";
+import { baseRows, buildBase, buildChunks, packLive, unpack } from "@/spots/payload";
+import { preparePlaces, type PlacesFile, type SpacesFile } from "@/spots/places";
 import { walkMinutes } from "@/spots/rank";
 import type { Fact } from "@/spots/trust";
 import { NO_LIVE, type Paid, type SpotLite } from "@/spots/types";
@@ -167,6 +168,12 @@ describe("送到瀏覽器的資料", () => {
     const { spots } = unpack(b, JSON.parse(JSON.stringify(live)));
     expect(spots).toHaveLength(1);
     expect(spots[0]).toMatchObject({ facts: { wifi: { status: "confirmed" } }, hours, hoursFrom: { onSite: true }, introduced: true, issues: [{ kind: "closed" }] });
+  });
+  it("打包再還原，正式清單的每一筆都一樣", async () => {
+    const file = JSON.parse(readFileSync("data/places.json", "utf8")) as PlacesFile;
+    const rows = baseRows(JSON.parse(JSON.stringify(buildBase(file, OPERATORS))));
+    expect(rows.length).toBeGreaterThan(1000);
+    expect(rows).toEqual(file.places.map((p) => ({ id: p.id, name: p.name, category: p.category, district: p.district, lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5 })));
   });
   it("地址檔依 id 第一個字元分開", async () => {
     const c = buildChunks(await make());

@@ -106,7 +106,7 @@ export function Results({ t, locale, headingRef, controls, decision, near, mode,
         {data && shown.length ? (
           <ol className="picks" data-testid="picks" start={batch * RULES.picks + 1}>
             {shown.map((o, i) => (
-              <OptionCard key={optionKey(o)} t={t} locale={locale} option={o} n={batch * RULES.picks + i + 1} want={want} inDistrict={inDistrict} operators={data.operators} at={at} now={now}
+              <OptionCard key={optionKey(o)} t={t} locale={locale} option={o} n={batch * RULES.picks + i + 1} want={want} from={near?.kind ?? "me"} operators={data.operators} at={at} now={now}
                 special={special.get(o.pick.spot.id)} open={open === optionKey(o)} onToggle={() => { setHover(null); setChosen(open === optionKey(o) ? null : optionKey(o)); if (open !== optionKey(o)) reveal.current = optionKey(o); }} onHover={(on) => setHover(on ? optionKey(o) : null)} />
             ))}
           </ol>

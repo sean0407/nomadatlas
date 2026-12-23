@@ -670,7 +670,8 @@ button.map-mark {
 
 .pick__toggle:focus-visible::after {
   outline: 3px solid var(--depth);
-  outline-offset: 2px;
+  /* 畫在框內，才不會切到展開的內容 */
+  outline-offset: -5px;
 }
 
 .pick__names,

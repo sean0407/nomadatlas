@@ -1,6 +1,7 @@
 "use client";
 // 一個選擇：收起時只留比較用的重點，展開才有條件、租用規則與動作。
 import Link from "next/link";
+import type { Near } from "@/spots/origin";
 import type { Copy } from "@/i18n";
 import type { Locale } from "@/i18n/locales";
 import { absoluteDate } from "@/lib/format";
@@ -38,7 +39,7 @@ interface Props {
   option: Option;
   n: number;
   want: Question[];
-  inDistrict: boolean;
+  from: Near["kind"];
   operators: Record<string, Operator>;
   at: string | null;
   now: number;
@@ -48,7 +49,7 @@ interface Props {
   onHover: (on: boolean) => void;
 }
 
-export function OptionCard({ t, locale, option: o, n, want, inDistrict, operators, at, now, special, open, onToggle, onHover }: Props) {
+export function OptionCard({ t, locale, option: o, n, want, from, operators, at, now, special, open, onToggle, onHover }: Props) {
   const { spot } = o.pick;
   const room = isRoom(o);
   const until = at ? minutesUntil(at, new Date(now)) : null;
@@ -66,12 +67,12 @@ export function OptionCard({ t, locale, option: o, n, want, inDistrict, operator
           <h2><button type="button" id={id} className="pick__toggle" aria-expanded={open} aria-controls={`${id}-body`} onClick={onToggle}>{title ?? spotName(spot, locale)}</button></h2>
           {title ? <p className="pick__names"><Shape kind={shape} /><span>{names.map((s) => spotName(s, locale)).join(" → ")}</span></p> : null}
           <p className="pick__meta">
-            {inDistrict ? null : <span className="pick__walk">{t.results.walk(o.pick.walkMinutes)}</span>}
+            {from === "district" ? null : <span className="pick__walk">{t.results.walk(o.pick.walkMinutes)}</span>}
             {o.kind === "work" ? <span>{t.category[spot.category]}</span> : null}
             {o.kind === "split" ? <span className="tag tag--paid" data-testid="cost">{spot.paid ? t.paid.book : t.paid.partly}</span> : room || spot.paid ? <span className="tag tag--paid" data-testid="cost">{t.paid.book}</span> : o.kind === "work" ? null : <span className="tag" data-testid="cost">{t.paid.walkIn}</span>}
             {room ? null : <Hours t={t} pick={o.pick} />}
           </p>
-          <p className="pick__why" data-testid="why">{whyText(t, o, want, inDistrict, special)}</p>
+          <p className="pick__why" data-testid="why">{whyText(t, o, want, from, special)}</p>
           {open || room ? null : <FactIcons locale={locale} facts={spot.facts} />}
         </div>
         <Icon name="more" />
@@ -100,14 +101,14 @@ export function OptionCard({ t, locale, option: o, n, want, inDistrict, operator
   );
 }
 
-function whyText(t: Copy, o: Option, want: Question[], inDistrict: boolean, special: Contrast | undefined): string {
-  if (o.kind === "room" || o.kind === "meet") return o.rank === "nearest" ? (inDistrict ? t.option.roomDistrict : t.option.roomWhy) : o.rank === "other" ? t.option.roomOther : t.option.roomMore;
+function whyText(t: Copy, o: Option, want: Question[], from: Near["kind"], special: Contrast | undefined): string {
+  if (o.kind === "room" || o.kind === "meet") return o.rank === "nearest" ? t.option.nearestRoom[from] : o.rank === "other" ? t.option.roomOther : t.option.roomMore;
   if (o.kind === "one" || o.kind === "calls") return o.pick.spot.facts.calls?.status === "confirmed" ? t.option.callsConfirmed : t.option.callsMentioned;
   if (o.kind === "split") return t.option.between(walkMinutes(o.between));
-  const r = reasonFor(o.pick.spot, want, inDistrict);
+  const r = reasonFor(o.pick.spot, want, from === "district");
   if (r.kind === "all") return t.results.why.all(r.n);
   if (r.kind === "some") return t.results.why.some(r.confirmed, r.n);
-  if ((r.kind === "nearest" || r.kind === "district") && special) return special.kind === "closest" ? t.results.why[r.kind] : special.kind === "room" ? t.results.why.room(special.minutes) : t.results.why.backup(special.n);
+  if ((r.kind === "nearest" || r.kind === "district") && special) return special.kind === "closest" ? t.results.why.nearest[from] : special.kind === "room" ? t.results.why.room(special.minutes) : t.results.why.backup(special.n);
   return r.kind === "nearest" || r.kind === "district" ? t.results.why.close : t.results.why[r.kind];
 }
 
