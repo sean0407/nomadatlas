@@ -13,13 +13,14 @@ export const en = {
   metaDescription: "Say what you need to do and when. Get 3 choices in Taipei, with walk-in seats and bookable meeting rooms compared side by side, and what people have confirmed on site.",
   city: {
     hint: "Tap the map",
-    around: (name: string, seats: number, rooms: number, district: boolean) => `${name}: ${seats} places to sit and ${rooms} meeting rooms ${district ? "in the district" : "within a 10 minute walk"}`,
+    around: (name: string, seats: number, rooms: number, district: boolean) => `${name}: ${seats} ${seats === 1 ? "café, library or coworking space" : "cafés, libraries and coworking spaces"} and ${rooms} ${rooms === 1 ? "meeting room" : "meeting rooms"} ${district ? "in the district" : "within a 10 minute walk"}`,
   },
   form: {
     mode: "What do you need to do?",
     modes: { work: "Work", mix: "Work + meet", meet: "Meet" } as Record<Mode, string>,
     at: "Meeting at",
     atAny: "No time set",
+    atSlide: "Slide to set the meeting time",
     atPast: "That time has already passed today in Taipei. Pick a later one.",
     stay: "Stay for",
     stays: { 60: "1 hour", 120: "2 hours", 240: "Half a day" } as Record<number, string>,
@@ -43,6 +44,7 @@ export const en = {
   results: {
     heading: { me: "Near you", station: (s: string) => `Near ${s} station`, district: (d: string) => `In ${d} District` },
     change: "Change",
+    noneWanted: "Nobody has confirmed what you need here yet.",
     noneConfirmed: "Nobody has confirmed working conditions here yet.",
     noneMatch: "Nobody on site has confirmed that these places have what you need.",
     beFirst: "Be the first",
@@ -140,7 +142,7 @@ export const en = {
     confirmed: "Confirmed", mentioned: "Mentioned", stale: "Out of date", conflict: "Mixed reports", none: "Nobody has confirmed this yet",
   },
   /** 圖示下面的短版 */
-  statusShort: { confirmed: "Confirmed", mentioned: "Mentioned", stale: "Old", conflict: "Mixed", none: "Unknown" },
+  statusShort: { confirmed: "Confirmed", mentioned: "Mentioned", stale: "Old", conflict: "Mixed", none: "No info" },
   answers: {
     outlets: { yes: "Has outlets", no: "No outlets" },
     wifi: { yes: "Has Wi-Fi", no: "No Wi-Fi" },
@@ -175,6 +177,7 @@ export const en = {
     source: (release: string) => `Name, address and location from Overture Maps (release ${release})`,
     sourceLink: "Sources and licences",
     save: "Save",
+    saveOf: (name: string) => `Save ${name}`,
     saved: "Saved",
     savedNotStored: "This browser doesn’t let sites store data, so it’s only saved until you close the tab.",
     notFound: "This place isn’t in our list",
@@ -433,12 +436,11 @@ export const en = {
   notFound: { title: "This page doesn’t exist", back: "Find a place" },
   rooms: {
     title: "Meeting rooms in Taipei you can rent by the hour",
-    metaDescription: (n: number, ops: number) => `${n} spaces from ${ops} operators in Taipei that anyone can book by the hour or day, each checked on the operator’s official site. Compare districts, minimum time and booking links.`,
-    lede: (n: number, d: string) => `${n} spaces, each checked on the official site on ${d}.`,
+    metaDescription: (n: number, ops: number) => `${n} meeting rooms from ${ops} operators in Taipei that anyone can book by the hour or day, each checked on the operator’s official site. Compare districts, minimum time and booking links.`,
+    lede: (n: number, d: string) => `${n} places, each checked on the official site on ${d}.`,
     all: "All",
     filter: "District",
-    rooms: "Meeting room",
-    seats: "Seats",
+    seats: "Seats too",
     price: "Prices change, so we link to the official page instead of copying them.",
     callTitle: "Do you need a room for a video call?",
     call: ["For a short call, a café that allows calls may be enough. Look for places marked “Calls are fine”.", "If the call is long, confidential or important, book a room so noise and seats aren’t a risk."],

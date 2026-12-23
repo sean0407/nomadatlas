@@ -270,7 +270,7 @@ h1:focus,
   padding: 0 var(--s2);
 }
 
-/* 目前的語言不必再列一次；螢幕閱讀器仍然知道 */
+/* 目前的語言不必再列一次（頁面本身的 lang 已經說明） */
 .lang-switch a[aria-current="true"] {
   display: none;
 }
@@ -535,6 +535,16 @@ fieldset:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
+}
+
+/* 最窄的手機：三個按鈕要排得進同一排 */
+@media (max-width: 340px) {
+  .actions {
+    gap: 6px;
+  }
+  .actions .button:not(.button--icon) {
+    padding-inline: 10px;
+  }
 }
 
 /* ---------- 選項：外觀是按鈕，底下是原生的單選或複選 ---------- */

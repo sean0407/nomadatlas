@@ -155,6 +155,9 @@
   background: var(--ink);
   color: #fff;
   line-height: 1.2;
+  max-width: 184px;
+  white-space: normal;
+  width: max-content;
   transform: translate(-50%, calc(-100% - 22px));
 }
 
@@ -205,7 +208,7 @@
 @media (min-width: 900px) {
   /* 地圖鋪滿整個寬度，控制面板浮在左邊，左緣和頁首對齊 */
   .finder {
-    --h: clamp(600px, calc(100svh - 57px), 860px);
+    --h: clamp(720px, calc(100svh - 57px), 860px);
     --edge: max(var(--s4), calc(50vw - var(--width) / 2));
     --cx: calc((var(--edge) + 420px + 100%) / 2);
     position: relative;
@@ -679,6 +682,19 @@ button.map-mark {
   overflow-wrap: anywhere;
 }
 
+.pick__names .shape {
+  align-self: start;
+  min-height: 1.55em;
+}
+
+/* 收起時名稱最多兩行 */
+.pick[data-open="false"] .pick__names > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .pick__meta {
   display: flex;
   flex-wrap: wrap;
@@ -966,6 +982,8 @@ button.map-mark {
 }
 
 .fact-icons {
+  /* 蓋在整張卡片的按鈕上面，點到圖示也要能展開 */
+  pointer-events: none;
   display: flex;
   gap: var(--s1);
   margin-top: var(--s1);
@@ -1008,9 +1026,21 @@ button.map-mark {
 [data-answer="false"] > .fact-grid__icon,
 [data-answer="false"] > .qrow__icon,
 .fact-icons [data-answer="false"] {
-  border: 2px solid var(--ink-soft);
-  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--ink-soft) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)) var(--raised);
+  background-image: linear-gradient(to top right, transparent calc(50% - 1.5px), currentColor calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+}
+
+[data-answer="false"][data-status="mentioned"] > .fact-grid__icon,
+[data-answer="false"][data-status="mentioned"] > .qrow__icon,
+.fact-icons [data-answer="false"][data-status="mentioned"] {
+  border-color: var(--ink-soft);
   color: var(--ink-soft);
+}
+
+[data-answer="false"][data-status="confirmed"] > .fact-grid__icon,
+[data-answer="false"][data-status="confirmed"] > .qrow__icon,
+.fact-icons [data-answer="false"][data-status="confirmed"] {
+  border-color: var(--ink-soft);
+  background-color: var(--ink-soft);
 }
 
 /* 說明頁的對照表 */
@@ -1178,6 +1208,18 @@ button.map-mark {
 .qrow__text span {
   color: var(--ink-soft);
   font-size: var(--t-s);
+}
+
+/* 手機：有人回報過的說明比較長，另起一排用滿寬度 */
+@media (max-width: 479px) {
+  .qrow[data-status]:not([data-status="none"]) .qrow__text {
+    display: contents;
+  }
+  .qrow[data-status]:not([data-status="none"]) .qrow__text span {
+    grid-area: 2 / 2 / 3 / -1;
+    padding-bottom: var(--s1);
+    line-height: 1.35;
+  }
 }
 
 .yesno {

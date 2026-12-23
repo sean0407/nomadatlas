@@ -1,7 +1,7 @@
 "use client";
 // 3 個選擇：清單一次展開一個，和地圖連動。
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCopy, type Copy } from "@/i18n";
 import type { Locale } from "@/i18n/locales";
 import { QUESTIONS, RULES, districtName, type Mode, type Question, type Stay } from "@/spots/config";
@@ -34,9 +34,9 @@ export function ResultsSkeleton({ locale }: { locale: Locale }) {
   );
 }
 
-export function Results({ t, locale, headingRef, controls, decision, near, mode, at, needs, onNeeds, stay, now, data, live, status, batch, onBatch, onChange }: {
+export function Results({ t, locale, headingRef, controls, decision, near, mode, at, needs, rawNeeds, onNeeds, stay, now, data, live, status, batch, onBatch, onChange }: {
   t: Copy; locale: Locale; headingRef: React.RefObject<HTMLHeadingElement | null>; controls: React.ReactNode;
-  decision: Decision | null; near: Near | null; mode: Mode; at: string | null; needs: Question[]; onNeeds: Change; stay: Stay; now: number; data: SpotsData | null; live: boolean;
+  decision: Decision | null; near: Near | null; mode: Mode; at: string | null; needs: Question[]; rawNeeds: Question[]; onNeeds: Change; stay: Stay; now: number; data: SpotsData | null; live: boolean;
   status: "loading" | "error" | "ready"; batch: number; onBatch: (n: number) => void; onChange: () => void;
 }) {
   const want = mode === "meet" ? [] : effectiveNeeds(needs, stay);
@@ -51,7 +51,7 @@ export function Results({ t, locale, headingRef, controls, decision, near, mode,
   const nothing = mode === "work" && live && shown.length > 0 && (want.length ? places.every((s) => confirmedNeeds(s, want) === 0) : !places.some(hasConfirmed));
   const mismatch = places.some((s) => (want.length ? want : QUESTIONS).some((q) => s.facts[q]));
   const points = shown.flatMap((o, i) => optionPoints(o, batch * RULES.picks + i + 1));
-  const special = useMemo(() => (data ? contrasts(shown.filter((o) => o.kind === "work").map((o) => o.pick), data.spots) : new Map()), [shown, data]);
+  const special = useMemo(() => (data ? contrasts(shown.filter((o) => o.kind === "work").map((o) => o.pick), data.spots, Math.min(...(options ?? []).map((o) => o.pick.meters)), now ? new Date(now) : null) : new Map()), [shown, options, data, now]);
 
   // 一次展開一個；null 是全部收起。展開的那個不在這一批裡時，回到第一個
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
@@ -61,13 +61,24 @@ export function Results({ t, locale, headingRef, controls, decision, near, mode,
   const active = shown.find((o) => optionKey(o) === (hover ?? open));
   const activeIds = active ? optionPoints(active, 0).map((p) => p.id) : [];
   const openFromMap = (id: string) => {
-    const o = shown.find((x) => optionPoints(x, 0).some((p) => p.id === id));
-    if (!o) return;
+    // 同一個會議室可能屬於好幾個選擇；再按一次標記就換下一個
+    const same = shown.filter((x) => optionPoints(x, 0).some((p) => p.id === id)).map(optionKey);
+    if (!same.length) return;
+    const next = same[(same.indexOf(open ?? "") + 1) % same.length]!;
     setHover(null);
-    setChosen(optionKey(o));
-    document.getElementById(`pick-${optionKey(o)}`)?.focus({ preventScroll: true });
-    document.getElementById(`pick-${optionKey(o)}`)?.closest("li")?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setChosen(next);
+    reveal.current = next;
   };
+  // 上一張卡片收起後位置才確定，所以等畫面更新完再捲過去
+  const reveal = useRef<string | null>(null);
+  useEffect(() => {
+    const key = reveal.current;
+    reveal.current = null;
+    const button = key && document.getElementById(`pick-${key}`);
+    if (!button) return;
+    button.focus({ preventScroll: true });
+    button.closest("li")?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [open]);
 
   return (
     <div className="results" data-testid="results">
@@ -77,7 +88,7 @@ export function Results({ t, locale, headingRef, controls, decision, near, mode,
           <button type="button" className="button button--quiet" onClick={onChange} data-testid="change-location"><Icon name="swap" size={18} />{t.results.change}</button>
         </div>
         {controls}
-        {mode === "meet" ? null : <NeedToggles t={t} mode={mode} needs={needs} onChange={onNeeds} />}
+        {mode === "meet" ? null : <NeedToggles t={t} mode={mode} needs={rawNeeds} onChange={onNeeds} />}
       </div>
       {near && data && shown.length ? (
         <div className="results__map">
@@ -91,12 +102,12 @@ export function Results({ t, locale, headingRef, controls, decision, near, mode,
         {options && !shown.length ? <p className="notice">{options.length ? t.results.end : t.results.empty}</p> : null}
         {live && decision && !decision.hasCalls && decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-calls">{t.results.noCalls}</p> : null}
         {decision && !decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-rooms">{decision.roomsClosed ? t.results.roomsClosed : t.results.noRooms}</p> : null}
-        {nothing ? <p className="notice" data-testid="none-confirmed">{mismatch ? t.results.noneMatch : t.results.noneConfirmed} <Link prefetch={false} href={`/${locale}/report`}>{t.results.beFirst}</Link></p> : null}
+        {nothing ? <p className="notice" data-testid="none-confirmed">{mismatch ? t.results.noneMatch : want.length ? t.results.noneWanted : t.results.noneConfirmed} <Link prefetch={false} href={`/${locale}/report`}>{t.results.beFirst}</Link></p> : null}
         {data && shown.length ? (
           <ol className="picks" data-testid="picks" start={batch * RULES.picks + 1}>
             {shown.map((o, i) => (
               <OptionCard key={optionKey(o)} t={t} locale={locale} option={o} n={batch * RULES.picks + i + 1} want={want} inDistrict={inDistrict} operators={data.operators} at={at} now={now}
-                special={special.get(o.pick.spot.id)} open={open === optionKey(o)} onToggle={() => { setHover(null); setChosen(open === optionKey(o) ? null : optionKey(o)); }} onHover={(on) => setHover(on ? optionKey(o) : null)} />
+                special={special.get(o.pick.spot.id)} open={open === optionKey(o)} onToggle={() => { setHover(null); setChosen(open === optionKey(o) ? null : optionKey(o)); if (open !== optionKey(o)) reveal.current = optionKey(o); }} onHover={(on) => setHover(on ? optionKey(o) : null)} />
             ))}
           </ol>
         ) : null}

@@ -10,10 +10,17 @@ import { alternates, siteUrl } from "@/lib/site";
 import { readSpaces } from "@/lib/spaces";
 import { DISTRICTS } from "@/spots/config";
 
+/** 只列會議室；只有座位的據點不算 */
+function rentable() {
+  const { spaces, operators } = readSpaces();
+  const rooms = spaces.filter((s) => s.room);
+  return { spaces: rooms, operators: Object.fromEntries(Object.entries(operators).filter(([id]) => rooms.some((s) => s.operator === id))) };
+}
+
 export async function generateMetadata({ params }: PageProps<"/[lang]/meeting-rooms">): Promise<Metadata> {
   const lang = await localeOf(params);
   const t = getCopy(lang).rooms;
-  const { spaces, operators } = readSpaces();
+  const { spaces, operators } = rentable();
   return { title: t.title, description: t.metaDescription(spaces.length, Object.keys(operators).length), alternates: alternates(lang, "/meeting-rooms") };
 }
 
@@ -21,15 +28,15 @@ export default async function MeetingRoomsPage({ params }: PageProps<"/[lang]/me
   const lang = await localeOf(params);
   const copy = getCopy(lang);
   const t = copy.rooms;
-  const { spaces, operators } = readSpaces();
+  const { spaces, operators } = rentable();
   const zh = lang !== "en";
   const checked = Object.values(operators).map((o) => o.checked).sort()[0]!;
   const rooms: Room[] = DISTRICTS.flatMap((d) => spaces.filter((s) => s.district === d.id).map((s) => {
     const o = operators[s.operator]!;
     const day = s.hours?.weekday;
     return {
-      id: s.id, name: zh ? s.name : s.nameEn, operatorId: s.operator, operator: zh ? o.zh : o.en, district: d.id, districtName: zh ? d.zh : d.en, address: s.address, room: s.room, seat: s.seat, url: o.url, how: o.how,
-      min: s.room && o.minMinutes && o.stepMinutes ? copy.paid.min(o.minMinutes, o.stepMinutes) : null,
+      id: s.id, name: zh ? s.name : s.nameEn, operatorId: s.operator, operator: zh ? o.zh : o.en, district: d.id, districtName: zh ? d.zh : d.en, address: s.address, seat: s.seat, url: o.url, how: o.how,
+      min: o.minMinutes && o.stepMinutes ? copy.paid.min(o.minMinutes, o.stepMinutes) : null,
       hours: day && day !== "closed" ? `${copy.place.weekday} ${day.open}–${day.close}` : null,
     };
   }));

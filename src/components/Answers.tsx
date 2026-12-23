@@ -82,8 +82,8 @@ export function Answers({ locale, spotId, answered, facts, position, onSaved }: 
               <legend className="visually-hidden">{t.ask.q[q]}</legend>
               <span className="qrow__icon"><Icon name={q} /></span>
               <span className="qrow__text">
-                <strong>{f && f.answer !== null ? (f.answer ? t.answers[q].yes : t.answers[q].no) : t.topic[q]}</strong>
-                {facts ? <span>{f ? factDetail(t, f, locale) : t.status.none}</span> : null}
+                <strong>{t.topic[q]}</strong>
+                {facts ? <span>{f ? `${f.answer === null ? "" : `${f.answer ? t.answers[q].yes : t.answers[q].no}${locale === "en" ? ". " : "："}`}${factDetail(t, f, locale)}` : t.status.none}</span> : null}
               </span>
               <YesNo t={t} question={q} id="" value={answers[q]} onChange={(v) => setAnswers((now) => withAnswer(now, q, v))} />
             </fieldset>

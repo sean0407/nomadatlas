@@ -42,17 +42,31 @@ describe("點圖", () => {
     expect(of("a")?.wide ?? true).toBe(true);
     expect(of("c")).toMatchObject({ wide: false });
   });
+  it("名稱太長、左右都放不下時，手機不寫（才不會被畫面切掉）", () => {
+    const [label] = stationLabels([station("a", 0)], [], () => "Fictional Long Memorial Hall Station");
+    expect(label).toMatchObject({ wide: true });
+  });
 });
 
 describe("三個選擇各自的特點", () => {
   it("最近的、旁邊有會議室的、客滿時有備案的；說不出特點就不寫", () => {
     const [a, b, c, d] = [cafe(1, 50), cafe(2, 300), cafe(3, -500), cafe(4, -3000)];
     const all = [a, b, c, d, room(9, 400), cafe(5, -520), cafe(6, -600)];
-    const m = contrasts([pick(b, 300), pick(a, 50), pick(c, 500), pick(d, 3000)], all);
+    const m = contrasts([pick(b, 300), pick(a, 50), pick(c, 500), pick(d, 3000)], all, 50, null);
     expect(m.get(a.id)).toEqual({ kind: "closest" });
     expect(m.get(b.id)).toMatchObject({ kind: "room", minutes: 2 });
     expect(m.get(c.id)).toEqual({ kind: "backup", n: 2 });
     expect(m.has(d.id)).toBe(false);
-    expect(contrasts([], all).size).toBe(0);
+    expect(contrasts([], all, 50, null).size).toBe(0);
+  });
+  it("這一批沒有全部候選裡最近的，就不說「離你最近」", () => {
+    expect([...contrasts([pick(cafe(1, 900), 900)], [cafe(1, 900)], 50, null).values()]).toEqual([]);
+  });
+  it("打烊或被回報問題的，不算客滿時的備案", () => {
+    const shut = cafe(2, 510, 0, { hours: { weekday: "closed", weekend: "closed" } });
+    const gone = cafe(3, 520, 0, { issues: [{ kind: "closed", n: 1, last: "2026-12-22T00:00:00Z" }] as SpotLite["issues"] });
+    const run = (...near: SpotLite[]) => contrasts([pick(cafe(1, 500), 500)], [cafe(1, 500), ...near], 50, new Date("2026-12-22T04:00:00Z")).get(spotId(1));
+    expect(run(shut, gone)).toBeUndefined();
+    expect(run(shut, gone, cafe(4, 530))).toEqual({ kind: "backup", n: 1 });
   });
 });

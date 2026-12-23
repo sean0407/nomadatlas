@@ -51,9 +51,10 @@ export function TimeRail({ t, mode, now, at, stay, visit, onChange }: { t: Copy;
   return (
     <div className="rail rail--meet" data-set={value !== null}>
       <label htmlFor="at" className="rail__label">{t.form.at}</label>
-      <input type="range" min={0} max={LONGEST} step={STEP} value={value ?? 0} disabled={min === null} aria-label={t.form.at} aria-valuetext={at ?? t.form.atAny}
+      <input type="range" min={value === null ? -STEP : 0} max={LONGEST} step={STEP} value={value ?? -STEP} disabled={min === null} aria-label={t.form.atSlide} aria-valuetext={at ?? t.form.atAny}
         style={{ "--fill": (value ?? 0) / LONGEST } as React.CSSProperties} onChange={(e) => {
-          // 時間欄位不受控制（打字打到一半不會被重設），所以拖拉時自己補上
+          if (Number(e.target.value) < 0) return;
+          // 還沒選時多一格，按到最左邊也算選了；時間欄位不受控制（打字打到一半不會被重設），所以拖拉時自己補上
           const next = clock(base + Number(e.target.value));
           if (exact.current) exact.current.value = next;
           onChange("at", next);
@@ -65,7 +66,7 @@ export function TimeRail({ t, mode, now, at, stay, visit, onChange }: { t: Copy;
   );
 }
 
-export function NeedToggles({ t, mode, needs, onChange }: { t: Copy; mode: Mode; needs: Question[]; onChange: Change }) {
+export function NeedToggles({ t, mode, needs, onChange }: { t: Copy; mode: Mode; /** 全部選過的，包含這個模式不顯示的 */ needs: Question[]; onChange: Change }) {
   const shown = mode === "mix" ? QUESTIONS.filter((q) => q !== "calls") : QUESTIONS;
   return (
     <fieldset className="needs">

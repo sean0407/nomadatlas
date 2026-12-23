@@ -64,11 +64,11 @@ export function OptionCard({ t, locale, option: o, n, want, inDistrict, operator
         <span className={room ? "pick__num pick__num--room" : "pick__num"} aria-hidden="true">{n}</span>
         <div className="pick__text">
           <h2><button type="button" id={id} className="pick__toggle" aria-expanded={open} aria-controls={`${id}-body`} onClick={onToggle}>{title ?? spotName(spot, locale)}</button></h2>
-          {title ? <p className="pick__names"><Shape kind={shape} />{names.map((s) => spotName(s, locale)).join(" → ")}</p> : null}
+          {title ? <p className="pick__names"><Shape kind={shape} /><span>{names.map((s) => spotName(s, locale)).join(" → ")}</span></p> : null}
           <p className="pick__meta">
             {inDistrict ? null : <span className="pick__walk">{t.results.walk(o.pick.walkMinutes)}</span>}
             {o.kind === "work" ? <span>{t.category[spot.category]}</span> : null}
-            {o.kind === "split" ? <span className="tag tag--paid" data-testid="cost">{t.paid.partly}</span> : room || spot.paid ? <span className="tag tag--paid" data-testid="cost">{t.paid.book}</span> : o.kind === "work" ? null : <span className="tag" data-testid="cost">{t.paid.walkIn}</span>}
+            {o.kind === "split" ? <span className="tag tag--paid" data-testid="cost">{spot.paid ? t.paid.book : t.paid.partly}</span> : room || spot.paid ? <span className="tag tag--paid" data-testid="cost">{t.paid.book}</span> : o.kind === "work" ? null : <span className="tag" data-testid="cost">{t.paid.walkIn}</span>}
             {room ? null : <Hours t={t} pick={o.pick} />}
           </p>
           <p className="pick__why" data-testid="why">{whyText(t, o, want, inDistrict, special)}</p>
@@ -77,6 +77,7 @@ export function OptionCard({ t, locale, option: o, n, want, inDistrict, operator
         <Icon name="more" />
       </div>
       <IssueNote t={t} locale={locale} spot={spot} />
+      {o.kind === "split" && !open ? <IssueNote t={t} locale={locale} spot={o.room.spot} /> : null}
       {open ? (
         <div className="pick__body" id={`${id}-body`}>
           {o.kind === "split" ? <Route t={t} now={now} at={at} leave={o.leave} walk={walkMinutes(o.between)} /> : null}
@@ -128,7 +129,7 @@ function Actions({ t, locale, spot, main }: { t: Copy; locale: Locale; spot: Spo
   return (
     <div className="actions">
       <a className={main ? "button button--primary" : "button"} href={directions(spot)} target="_blank" rel="noopener noreferrer" data-testid="go-there"><Icon name="go" size={18} />{t.place.directions}</a>
-      <Link prefetch={false} className="button" href={`/${locale}/place?id=${spot.id}`} data-testid="see">{t.results.see}</Link>
+      <Link prefetch={false} className="button" href={`/${locale}/place?id=${spot.id}`} aria-label={`${t.results.see}: ${spotName(spot, locale)}`} data-testid="see">{t.results.see}</Link>
       <SaveButton locale={locale} id={spot.id} name={spot.name} compact />
     </div>
   );

@@ -11,7 +11,7 @@ export function SaveButton({ locale, id, name, compact = false }: { locale: Loca
   const unsaved = useNotStored();
   return (
     <>
-    <button type="button" className={compact ? "button button--icon save" : "button save"} aria-pressed={saved} aria-label={compact ? t.place.save : undefined} onClick={() => { togglePlace({ id, name }); if (!saved) countUse("save"); }} data-testid="save">
+    <button type="button" className={compact ? "button button--icon save" : "button save"} aria-pressed={saved} aria-label={compact ? t.place.saveOf(name) : undefined} onClick={() => { togglePlace({ id, name }); if (!saved) countUse("save"); }} data-testid="save">
       <Icon name="save" size={18} />{compact ? null : saved ? t.place.saved : t.place.save}
     </button>
     {saved && unsaved ? <span className="hint" role="status" data-testid="save-not-stored"> {t.place.savedNotStored}</span> : null}

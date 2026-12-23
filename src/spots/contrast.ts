@@ -1,10 +1,11 @@
 // 三個選擇都還沒有人確認時，光寫「離你最近」分不出差別。這裡替每一個找出一個不同的、算得出來的特點。
 import { metersBetween } from "./decide";
+import { openState } from "./hours";
 import { walkMinutes, type Pick } from "./rank";
 import type { SpotLite } from "./types";
 
 export type Contrast =
-  /** 這幾個裡面最近的 */
+  /** 全部候選裡最近的 */
   | { kind: "closest" }
   /** 走路幾分鐘內有可以租的會議室 */
   | { kind: "room"; minutes: number }
@@ -16,14 +17,16 @@ const ROOM_MINUTES = 10;
 /** 「旁邊」是直線幾公尺內 */
 export const BESIDE_METERS = 200;
 
-export function contrasts(picks: readonly Pick[], all: readonly SpotLite[]): Map<string, Contrast> {
+/** nearest：全部候選裡最近的距離（公尺）。這一批沒有它時，不說「離你最近」 */
+export function contrasts(picks: readonly Pick[], all: readonly SpotLite[], nearest: number, now: Date | null): Map<string, Contrast> {
   const out = new Map<string, Contrast>();
   const first = [...picks].sort((a, b) => a.meters - b.meters)[0];
   if (!first) return out;
-  out.set(first.spot.id, { kind: "closest" });
-  const seats = all.filter((s) => s.category !== "room");
+  if (first.meters <= nearest) out.set(first.spot.id, { kind: "closest" });
+  // 現在打烊或有人回報問題的，不能當備案
+  const seats = all.filter((s) => s.category !== "room" && !s.issues.length && (!now || openState(s.hours, now).state !== "closed"));
   const rooms = all.filter((s) => s.paid?.room);
-  const rest = picks.filter((p) => p !== first).map((p) => ({
+  const rest = picks.filter((p) => !out.has(p.spot.id)).map((p) => ({
     id: p.spot.id,
     room: Math.min(Infinity, ...rooms.filter((r) => r.id !== p.spot.id).map((r) => metersBetween(p.spot, r))),
     n: seats.filter((s) => s.id !== p.spot.id && metersBetween(p.spot, s) <= BESIDE_METERS).length,

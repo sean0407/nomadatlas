@@ -108,7 +108,14 @@ test.describe("坐下來工作", () => {
     await expect(page.locator("[data-testid=pick][data-open=true]")).toHaveCount(1);
     await openPick(page, 1);
     await expect(page.locator("button.map-mark[data-active]")).toHaveText("2");
+    // 第二批裡最近的，不能也說「離你最近」；換位置後焦點在標題
+    await expect(page.getByTestId("why").getByText("離你最近", { exact: true })).toHaveCount(1);
     await expect(page.getByTestId("pick").nth(1).getByTestId("go-there")).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=25\.\d+,121\.\d+&travelmode=walking$/);
+    await page.getByTestId("more").click();
+    await expect(page.getByTestId("pick").first()).toBeVisible();
+    await expect(page.getByTestId("why").getByText("離你最近", { exact: true })).toHaveCount(0);
+    await page.getByTestId("change-location").click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 });
 
@@ -138,9 +145,27 @@ test.describe("工作中間要開會", () => {
     await openPick(page, 2);
     await expect(picks.nth(2).getByTestId("book")).toHaveAttribute("href", "https://example.com/book");
     await noOverflow(page);
-    // 會議時間只在網址與瀏覽器裡，不送給伺服器的 API
-    expect(sent.filter((s) => s.includes("/api/") && s.includes(at))).toEqual([]);
+    // 會議時間只在瀏覽器裡（網址 # 後面）：重新整理後還在，但任何請求都沒有
+    await page.goto(page.url().replace("near=me", "near=daan"));
+    await page.reload();
+    await expect(page.getByTestId("at")).toHaveValue(at);
+    await expect(picks).toHaveCount(3);
+    expect(sent.filter((s) => s.includes(at) || s.includes(encodeURIComponent(at)))).toEqual([]);
     await ctx.close();
+  });
+
+  test("停留時間只在「工作」有效；同一個會議室的標記可以輪流打開每個選擇", async ({ page }) => {
+    await page.goto("/zh-tw?mode=mix&near=mrt-zhongxiao-fuxing&stay=240");
+    await expect(page.getByTestId("pick")).toHaveCount(3);
+    await expect(page.locator('[data-testid^=fact-][data-want="true"]')).toHaveCount(1); // 只有視訊，沒有偷偷加上久坐
+    await expect(page.getByTestId("street-map")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+    const shared = page.getByRole("button", { name: /打開第 \d、\d/ }).first();
+    const opened = new Set<string | null>();
+    for (let i = 0; i < 2; i++) {
+      await shared.press("Enter");
+      opened.add(await page.locator("[data-testid=pick][data-open=true]").getAttribute("data-kind"));
+    }
+    expect(opened.size).toBe(2);
   });
 
   test("只要開會：最近的會議室、可以視訊的地方、另一家業者", async ({ page }) => {
@@ -170,10 +195,19 @@ test.describe("工作中間要開會", () => {
     await rail.focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("at")).toHaveValue("15:15");
-    await expect.poll(() => page.url()).toContain("at=15%3A15");
+    await expect.poll(() => page.url()).toContain("#at=15:15");
     await page.getByTestId("at").fill("16:00");
     await expect(rail).toHaveAttribute("aria-valuetext", "16:00");
+    // 還沒選時間時，按到第一格也算選了
+    await page.goto("/en?mode=mix&near=daan&needs=calls");
+    await expect(rail).toHaveAttribute("aria-valuetext", "No time set");
+    await rail.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("at")).toHaveValue("12:15");
+    // 工作＋開會時看不到「視訊」，但改別的條件不會把它刪掉
+    await page.getByTestId("need-wifi").check();
     await page.getByTestId("mode-work").check();
+    await expect(page.getByTestId("need-calls")).toBeChecked();
     await page.getByTestId("stay").focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("stay")).toHaveAttribute("aria-valuetext", "Half a day");

@@ -65,6 +65,7 @@ export function stationLabels(landmarks: readonly Landmark[], spots: readonly Sp
       const [x, y] = toFrame(m);
       const left = x + w > FRAME_W * 1.2;
       const box: [number, number, number, number] = [left ? x - w : x - 6 * scale, y - 10 * scale, left ? x + 6 * scale : x + w, y + 10 * scale];
+      if (box[0] < -FRAME_W * 0.2) continue; // 左右都放不下，手機上會被畫面切掉
       if (boxes.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) continue;
       boxes.push(box);
       out.push({ station: m, left, wide });

@@ -13,7 +13,7 @@ import { countUse } from "./count";
 import { Icon } from "./Icon";
 import { askPosition } from "./position";
 import { Results, ResultsSkeleton } from "./Results";
-import { pushSearch, replaceSearch, useNow, useSearch } from "./state";
+import { currentSearch, pushSearch, replaceSearch, useNow, useSearch } from "./state";
 import { loadedSpots, reloadSpots, useSpots } from "./useSpots";
 
 /** 目前位置只放在這個分頁的記憶體：去看地點頁再回來還在，重新整理就沒有了 */
@@ -33,7 +33,8 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const mode = parseMode(params.get("mode"));
   const at = parseAt(params.get("at"));
-  const stay = parseStay(params.get("stay"));
+  // 停留時間只有「工作」看得到、改得了；其他情況用預設值，不套用看不到的設定
+  const stay = mode === "work" ? parseStay(params.get("stay")) : DEFAULT_STAY;
   const needs = useMemo(() => parseNeeds(params.get("needs")), [params]);
   const nearId = params.get("near");
   const spots = useSpots();
@@ -62,7 +63,7 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   const showResults = near != null || (nearId != null && nearId !== "me" && spots.status !== "ready");
 
   useEffect(() => {
-    if (showResults && moveFocus.current && decision) {
+    if (moveFocus.current && (decision || !showResults)) {
       moveFocus.current = false;
       headingRef.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
@@ -93,11 +94,11 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   const go = (id: string | null) => {
     request.current++;
     setLocating(false);
-    const p = new URLSearchParams(window.location.search);
+    const p = new URLSearchParams(currentSearch());
     if (id) p.set("near", id);
     else p.delete("near");
     p.delete("batch");
-    moveFocus.current = id != null;
+    moveFocus.current = true;
     setProblem(null);
     pushSearch(p);
     if (id) countUse(`find_${mode}`);
@@ -128,7 +129,7 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     return (
       <Results
         t={t} locale={locale} headingRef={headingRef} controls={<>{modes}{rail}{pastNote}</>} decision={decision} near={near} mode={mode} at={past ? null : at}
-        needs={mode === "mix" ? needs.filter((q) => q !== "calls") : mode === "meet" ? [] : needs} onNeeds={update} stay={stay} now={now}
+        needs={mode === "mix" ? needs.filter((q) => q !== "calls") : mode === "meet" ? [] : needs} rawNeeds={needs} onNeeds={update} stay={stay} now={now}
         data={spots.data} live={spots.live} status={spots.status} onChange={() => go(null)}
         batch={batch}
         onBatch={(n) => {
@@ -149,7 +150,7 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     <div className="finder" data-testid="finder">
       <CityMap t={t} locale={locale} data={spots.data} mode={mode} near={choice} around={around} onPick={setPicked} />
       <div className="finder__panel">
-        <h1>{t.title}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>{t.title}</h1>
         {modes}
         {mode === "work" ? null : rail}
         {pastNote}

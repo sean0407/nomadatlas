@@ -8,7 +8,7 @@ export function YesNo({ t, question: q, value, onChange, id }: { t: Copy; questi
     <span className="yesno">
       {([true, false] as const).map((v) => (
         <label key={String(v)}>
-          <input type="checkbox" checked={value === v} aria-label={v ? t.answers[q].yes : t.answers[q].no} onChange={(e) => onChange(e.target.checked ? v : undefined)} data-testid={`${id}${q}-${v ? "yes" : "no"}`} />
+          <input type="checkbox" checked={value === v} aria-label={`${v ? t.ask.short[q].yes : t.ask.short[q].no}: ${v ? t.answers[q].yes : t.answers[q].no}`} onChange={(e) => onChange(e.target.checked ? v : undefined)} data-testid={`${id}${q}-${v ? "yes" : "no"}`} />
           <span>{v ? t.ask.short[q].yes : t.ask.short[q].no}</span>
         </label>
       ))}
