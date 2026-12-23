@@ -14,7 +14,7 @@ export default async function TermsPage({ params }: PageProps<"/[lang]/terms">) 
   const lang = await localeOf(params);
   const t = getCopy(lang).terms;
   return (
-    <main className="page page--narrow spots how">
+    <main className="page page--narrow how">
       <div className="page-title">
         <h1>{t.title}</h1>
         <p className="lede">{t.updated}</p>

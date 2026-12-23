@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/mine">): P
 export default async function MinePage({ params }: PageProps<"/[lang]/mine">) {
   const lang = await localeOf(params);
   return (
-    <main className="page page--narrow spots stacked">
+    <main className="page page--narrow stacked">
       <Mine locale={lang} />
     </main>
   );

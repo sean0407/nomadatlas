@@ -15,7 +15,7 @@ export default async function AboutPage({ params }: PageProps<"/[lang]/about">) 
   const lang = await localeOf(params);
   const t = getCopy(lang).about;
   return (
-    <main className="page page--narrow spots how">
+    <main className="page page--narrow how">
       <div className="page-title">
         <h1>{t.title}</h1>
         <p className="lede">{t.lede}</p>

@@ -30,7 +30,7 @@ Every condition says who confirmed it, when, and whether they were there. If nob
 | API | One small Cloudflare Worker (`worker/`, `src/server/`) |
 | Database | Neon Postgres through Hyperdrive. It only holds what people contribute |
 | Places | Overture Maps (`data/places.json`) and paid spaces checked by hand on the operators' own sites (`data/spaces.json`) |
-| Map | MapLibre with OpenStreetMap tiles stored in `public/tiles/` |
+| Map | MapLibre with OpenStreetMap tiles stored in `public/tiles/`; the rivers on the home page (`src/spots/water.json`) come from the same tiles, via `scripts/build-water.ts` |
 
 It is designed to run on the free plans of Cloudflare, Neon and GitHub Actions.
 

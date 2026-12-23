@@ -7,6 +7,7 @@ import { getCopy } from "@/i18n";
 import { districtName } from "@/spots/config";
 import { send } from "./api";
 import { countUse } from "./count";
+import { Icon } from "./Icon";
 import { links, places, useNotStored, type SavedLink } from "./saved";
 import { spotName } from "./Paid";
 import { useSpots } from "./useSpots";
@@ -41,8 +42,14 @@ export function Mine({ locale }: { locale: Locale }) {
             );
           })}
         </ul>
-      ) : <p data-testid="mine-empty">{t.mine.empty}</p>}
-      <p><Link href={`/${locale}`}>{t.mine.find}</Link></p>
+      ) : (
+        <div className="empty" data-testid="mine-empty">
+          <Icon name="save" size={40} />
+          <p>{t.mine.empty}</p>
+          <Link className="button button--primary" href={`/${locale}`}>{t.mine.find}</Link>
+        </div>
+      )}
+      {mine.length ? <p><Link href={`/${locale}`}>{t.mine.find}</Link></p> : null}
       {mine.length ? <Share locale={locale} ids={mine.filter((p) => spots.status !== "ready" || byId.has(p.id)).map((p) => p.id)} /> : null}
       <Links locale={locale} shared={shared} />
     </>

@@ -4,31 +4,28 @@ import { usePathname } from "next/navigation";
 import { getCopy } from "@/i18n";
 import { HTML_LANG, LOCALES, type Locale } from "@/i18n/locales";
 import { BRAND } from "@/lib/site";
+import { Icon, Mark } from "./Icon";
 
+// 手機的選單固定在畫面下方，拇指按得到；電腦在頁首（見 globals.css）
 export function SiteHeader({ locale }: { locale: Locale }) {
   const t = getCopy(locale).nav;
   const pathname = (usePathname() ?? `/${locale}`).replace(/\/$/, "");
   const rest = pathname.replace(/^\/(?:en|zh-tw)(?=\/|$)/, "");
   const links = [
-    { href: `/${locale}`, label: t.find },
-    { href: `/${locale}/report`, label: t.report },
-    { href: `/${locale}/mine`, label: t.mine },
-    { href: `/${locale}/how`, label: t.how },
-  ];
+    { href: `/${locale}`, label: t.find, icon: "find" },
+    { href: `/${locale}/report`, label: t.report, icon: "report" },
+    { href: `/${locale}/mine`, label: t.mine, icon: "save" },
+  ] as const;
   return (
     <header className="site-header">
       <div className="site-header__inner">
-        <Link href={`/${locale}`} className="brand">
-          <svg className="brand__mark" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="12" cy="12" r="6.5" fill="none" stroke="#1f6b8c" strokeWidth="1.5" />
-            <circle cx="12" cy="12" r="2.5" fill="#1f6b8c" />
-          </svg>
+        <Link href={`/${locale}`} prefetch={false} className="brand">
+          <Mark />
           {BRAND}
         </Link>
         <nav className="site-nav" aria-label={t.label}>
           <ul>
-            {links.map((l) => <li key={l.href}><Link href={l.href} aria-current={pathname === l.href ? "page" : undefined}>{l.label}</Link></li>)}
+            {links.map((l) => <li key={l.href}><Link href={l.href} prefetch={false} aria-current={pathname === l.href ? "page" : undefined}><Icon name={l.icon} size={22} />{l.label}</Link></li>)}
           </ul>
         </nav>
         <div className="lang-switch" role="group" aria-label={t.language}>

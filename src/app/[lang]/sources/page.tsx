@@ -29,7 +29,7 @@ export default async function SourcesPage({ params }: PageProps<"/[lang]/sources
   const rows = Object.entries(licences).map(([k, n]) => ({ dataset: k.split("|")[0]!, licence: k.split("|")[1]!, n })).sort((a, b) => b.n - a.n);
   const build = `${tiles.build.slice(0, 4)}-${tiles.build.slice(4, 6)}-${tiles.build.slice(6)}`;
   return (
-    <main className="page page--narrow spots how">
+    <main className="page page--narrow how">
       <div className="page-title">
         <h1>{t.page}</h1>
         <p className="lede">{t.pageLede}</p>

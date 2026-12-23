@@ -1,15 +1,20 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { DB_URL, HERE, noOverflow, own, place, S, spotId, url, visitor } from "./data";
+import { DB_URL, HERE, near, noOverflow, own, place, S, spotId, url, visitor } from "./data";
 
 test("在現場：一個畫面回答完，一次送出，馬上變成已確認；可以刪除自己的回答", async ({ browser }, info) => {
   const n = own(info, 0);
   const ctx = await visitor(browser, info, { at: place(n) });
   const page = await ctx.newPage();
   await page.goto(url(n));
-  await page.getByTestId("answers-submit").click();
-  await expect(page.getByTestId("answers-status")).toContainText(/at least one/i);
+  // 還沒點任何一題就沒有送出鈕；再點一次同一個答案就取消
+  await expect(page.getByTestId("answers-submit")).toHaveCount(0);
   await page.getByTestId("outlets-yes").check();
+  await page.getByTestId("outlets-yes").uncheck();
+  await expect(page.getByTestId("answers-submit")).toHaveCount(0);
+  await page.getByTestId("outlets-no").check();
+  await page.getByTestId("outlets-yes").check();
+  await expect(page.getByTestId("outlets-no")).not.toBeChecked();
   await page.getByTestId("quiet-no").check();
   await page.getByTestId("answers-submit").click();
   await expect(page.getByTestId("answers-status")).toHaveText("Thanks. Saved as confirmed on site.");
@@ -21,8 +26,8 @@ test("在現場：一個畫面回答完，一次送出，馬上變成已確認�
   await noOverflow(page);
   // 回到推薦清單，這個地方已經排到前面
   await page.getByRole("link", { name: "Find a place" }).first().click();
+  await near(page, "zhongshan");
   await page.getByTestId("need-outlets").check();
-  await page.getByTestId("district-zhongshan").click();
   await expect(page.locator(`[data-spot="${spotId(n)}"]`)).toBeVisible();
   await page.goto(url(n));
   await page.getByTestId("answers-remove").click();

@@ -7,6 +7,7 @@ import { RULES } from "@/spots/config";
 import { metersBetween } from "@/spots/decide";
 import type { SpotLite } from "@/spots/types";
 import { Answers } from "./Answers";
+import { Icon } from "./Icon";
 import { spotName } from "./Paid";
 import { askPosition, type Located } from "./position";
 import { SearchPlaces } from "./SearchPlaces";
@@ -44,11 +45,8 @@ export function QuickReport({ locale }: { locale: Locale }) {
     return (
       <>
         <h1 ref={heading} tabIndex={-1} data-testid="report-place">{spotName(picked.spot, locale)}</h1>
-        <p>{t.ask.intro}</p>
-        <section className="ask">
-          <Answers key={picked.spot.id} locale={locale} spotId={picked.spot.id} answered={saved} position={picked.position} onSaved={setSaved} />
-        </section>
-        <p><button type="button" className="button" onClick={() => { setPicked(null); setNear(null); setSaved(false); }} data-testid="report-next">{t.report.next}</button></p>
+        <Answers key={picked.spot.id} locale={locale} spotId={picked.spot.id} answered={saved} position={picked.position} onSaved={setSaved} />
+        <p><button type="button" className={saved ? "button button--primary" : "button button--quiet"} onClick={() => { setPicked(null); setNear(null); setSaved(false); }} data-testid="report-next">{t.report.next}</button></p>
       </>
     );
   }
@@ -59,7 +57,7 @@ export function QuickReport({ locale }: { locale: Locale }) {
         <p className="lede">{t.report.lede}</p>
       </div>
       <div className="stack">
-        <button type="button" className="button button--primary button--big" disabled={locating} onClick={locate} data-testid="report-locate">{locating ? t.form.locating : t.report.locate}</button>
+        <button type="button" className="button button--primary button--big" disabled={locating} onClick={locate} aria-busy={locating} data-testid="report-locate"><Icon name="locate" />{locating ? t.form.locating : t.report.locate}</button>
         <p className="hint">{t.report.saveHint}</p>
         <p role="status" className={problem ? "notice notice--warn" : "visually-hidden"} data-testid="report-problem">{problem}</p>
       </div>

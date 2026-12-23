@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/list">): P
 export default async function ListPage({ params }: PageProps<"/[lang]/list">) {
   const lang = await localeOf(params);
   return (
-    <main className="page page--narrow spots stacked">
+    <main className="page page--narrow stacked">
       <SharedList locale={lang} />
     </main>
   );

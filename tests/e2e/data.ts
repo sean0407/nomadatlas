@@ -35,6 +35,20 @@ export async function visitor(browser: Browser, info: TestInfo, opts: { at?: { l
 
 export const pickIds = (page: Page) => page.getByTestId("pick").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-spot")!.slice(-12))));
 
+/** 首頁：選一個捷運站或行政區，再按按鈕前往 */
+export async function near(page: Page, id: string | { label: string }) {
+  await page.getByTestId("station").selectOption(id);
+  await page.getByTestId("go").click();
+}
+
+/** 展開第 i 個選擇（一次只展開一個，第一個本來就是展開的） */
+export async function openPick(page: Page, i: number) {
+  const pick = page.getByTestId("pick").nth(i);
+  if ((await pick.getAttribute("data-open")) !== "true") await pick.getByRole("heading", { level: 2 }).getByRole("button").click();
+  await expect(pick).toHaveAttribute("data-open", "true");
+  return pick;
+}
+
 export async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "水平捲動").toBeLessThanOrEqual(0);
 }

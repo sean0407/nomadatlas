@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PlacePage } from "@/components/PlacePage";
+import { PlacePage, PlaceSkeleton } from "@/components/PlacePage";
 import { getCopy } from "@/i18n";
 import { localeOf } from "@/i18n/params";
 
@@ -12,10 +12,9 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/place">): 
 
 export default async function PlaceRoute({ params }: PageProps<"/[lang]/place">) {
   const lang = await localeOf(params);
-  const t = getCopy(lang);
   return (
-    <main className="page page--narrow spots spot">
-      <Suspense fallback={<p role="status" className="spot__wait">{t.results.loading}</p>}>
+    <main className="page spot">
+      <Suspense fallback={<PlaceSkeleton locale={lang} />}>
         <PlacePage locale={lang} />
       </Suspense>
     </main>

@@ -7,8 +7,10 @@ import { QUESTIONS, type Question } from "@/spots/config";
 import type { DaySpec, Hours } from "@/spots/hours";
 import { MAX_TIP } from "@/spots/limits";
 import { send } from "./api";
+import { Icon } from "./Icon";
 import { askPosition } from "./position";
 import { markSpotsStale } from "./useSpots";
+import { YesNo, withAnswer } from "./YesNo";
 
 type DayKind = "unknown" | "open" | "closed";
 interface Day {
@@ -72,20 +74,16 @@ export function IntroduceForm({ locale, spotId, name, nickname, mine, onSaved }:
           {/* 送出途中不能再改，免得以為後來改的也發布了 */}
           <fieldset className="stack" disabled={busy}>
           <h4>{w.facts}</h4>
-          {QUESTIONS.map((q) => (
-            <fieldset key={q}>
-              <legend>{t.topic[q]}</legend>
-              <div className="choices">
-                {([[true, t.answers[q].yes], [false, t.answers[q].no], [undefined, w.notSure]] as const).map(([v, label]) => (
-                  <label key={String(v)} className="choice">
-                    <input type="radio" name={`a-${q}`} checked={answers[q] === v} data-testid={`introduce-${q}-${v === undefined ? "skip" : v ? "yes" : "no"}`}
-                      onChange={() => setAnswers((now) => { const next = { ...now }; if (v === undefined) delete next[q]; else next[q] = v; return next; })} />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          <div className="answers__list">
+            {QUESTIONS.map((q) => (
+              <fieldset key={q} className="qrow">
+                <legend className="visually-hidden">{t.ask.q[q]}</legend>
+                <span className="qrow__icon"><Icon name={q} /></span>
+                <span className="qrow__text"><strong>{t.topic[q]}</strong></span>
+                <YesNo t={t} question={q} id="introduce-" value={answers[q]} onChange={(v) => setAnswers((now) => withAnswer(now, q, v))} />
+              </fieldset>
+            ))}
+          </div>
           <div className="field">
             <label htmlFor="tip">{w.tip}</label>
             <textarea id="tip" rows={5} maxLength={MAX_TIP} value={tip} aria-describedby="tip-hint" onChange={(e) => setTip(e.target.value)} />

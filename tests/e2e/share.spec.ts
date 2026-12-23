@@ -9,7 +9,7 @@ test.describe("我的工作地點與分享", () => {
     for (const n of [a, b]) {
       await page.goto(url(n));
       await page.getByTestId("save").click();
-      await expect(page.getByTestId("save")).toHaveText("Saved. Remove");
+      await expect(page.getByTestId("save")).toHaveAttribute("aria-pressed", "true");
     }
     await page.goto("/en/mine");
     await expect(page.getByTestId("my-places").getByRole("listitem")).toHaveCount(2);

@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/join">): P
 export default async function JoinPage({ params }: PageProps<"/[lang]/join">) {
   const lang = await localeOf(params);
   return (
-    <main className="page page--narrow spots stacked">
+    <main className="page page--narrow stacked">
       <Join locale={lang} />
     </main>
   );

@@ -1,20 +1,19 @@
 "use client";
 // 找地方：要做什麼 → 在哪裡 → 3 個選擇。全部在瀏覽器裡計算，位置與會議時間不會送到伺服器。
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCopy, type Copy } from "@/i18n";
+import { getCopy } from "@/i18n";
 import { INTL_LOCALE, type Locale } from "@/i18n/locales";
-import { DEFAULT_STAY, DISTRICTS, MODES, QUESTIONS, RULES, STAYS, districtName, isQuestion, type Mode, type Question, type Stay } from "@/spots/config";
-import { decide, minutesUntil, parseAt, type Decision } from "@/spots/decide";
-import { candidates, isOutside, resolveNear, type Near } from "@/spots/origin";
-import { effectiveNeeds, type Origin } from "@/spots/rank";
-import { confirmedNeeds, hasConfirmed } from "@/spots/reason";
-import type { SpotsData } from "@/spots/types";
+import { DEFAULT_STAY, DISTRICTS, MODES, QUESTIONS, STAYS, districtName, isQuestion, type Mode, type Question, type Stay } from "@/spots/config";
+import { decide, minutesUntil, parseAt } from "@/spots/decide";
+import { candidates, isOutside, resolveNear } from "@/spots/origin";
+import type { Origin } from "@/spots/rank";
+import { ModeTabs, TimeRail, type Change } from "./Ask";
+import { CityMap, aroundNear } from "./CityMap";
 import { countUse } from "./count";
-import { OptionCard, optionPoints } from "./OptionCard";
+import { Icon } from "./Icon";
 import { askPosition } from "./position";
+import { Results, ResultsSkeleton } from "./Results";
 import { pushSearch, replaceSearch, useNow, useSearch } from "./state";
-import { StreetMap } from "./StreetMap";
 import { loadedSpots, reloadSpots, useSpots } from "./useSpots";
 
 /** 目前位置只放在這個分頁的記憶體：去看地點頁再回來還在，重新整理就沒有了 */
@@ -46,6 +45,8 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
   const request = useRef(0);
   /** 上一頁會換回舊的時間；重建輸入框，畫面才會和網址一致 */
   const [visit, setVisit] = useState(0);
+  /** 首頁地圖或選單選到的地方，按了按鈕才前往 */
+  const [picked, setPicked] = useState("");
   const batch = Math.max(0, Math.floor(Number(params.get("batch"))) || 0);
   const near = useMemo(() => (spots.data ? resolveNear(nearId, spots.data, here) : null), [nearId, spots.data, here]);
   const decision = useMemo(
@@ -54,6 +55,8 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
       : null),
     [near, spots.data, mode, needs, stay, at, now],
   );
+  const choice = useMemo(() => (spots.data && picked ? resolveNear(picked, spots.data, null) : null), [picked, spots.data]);
+  const around = useMemo(() => aroundNear(choice, spots.data), [choice, spots.data]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef(false);
   const showResults = near != null || (nearId != null && nearId !== "me" && spots.status !== "ready");
@@ -80,11 +83,7 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     };
   }, []);
 
-  /** 用鍵盤選車站時，按方向鍵只是在看選項，按了按鈕才前往 */
-  const [station, setStation] = useState("");
-  const byKey = useRef(false);
-
-  const update = (key: "mode" | "at" | "stay" | "needs", value: string) => {
+  const update: Change = (key, value) => {
     const p = new URLSearchParams(params);
     if (value) p.set(key, value);
     else p.delete(key);
@@ -100,7 +99,6 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     p.delete("batch");
     moveFocus.current = id != null;
     setProblem(null);
-    setStation("");
     pushSearch(p);
     if (id) countUse(`find_${mode}`);
   };
@@ -120,64 +118,17 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     go("me");
   };
 
-  const shownNeeds = mode === "mix" ? QUESTIONS.filter((q) => q !== "calls") : QUESTIONS;
   const past = mode !== "work" && at !== null && now > 0 && minutesUntil(at, new Date(now)) === "past";
-  const conditions = (
-    <div className="finder__conditions">
-      <fieldset>
-        <legend>{t.form.mode}</legend>
-        <div className="choices choices--mode">
-          {MODES.map((m) => (
-            <label key={m} className="choice">
-              <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => update("mode", m === "work" ? "" : m)} data-testid={`mode-${m}`} />
-              <span>{t.form.modes[m]}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {mode === "work" ? null : (
-        <div className="field finder__at">
-          <label htmlFor="at">{t.form.at}</label>
-          <input key={visit} id="at" type="time" className="input" defaultValue={at ?? ""} aria-describedby="at-hint" onChange={(e) => update("at", e.target.value)} data-testid="at" />
-          <p className="hint" id="at-hint">{t.form.atHint}</p>
-          {past ? <p className="notice" role="status" data-testid="at-past">{t.form.atPast}</p> : null}
-        </div>
-      )}
-      {mode === "meet" ? null : (
-        <>
-          <fieldset>
-            <legend>{t.form.stay}</legend>
-            <div className="choices">
-              {STAYS.map((s) => (
-                <label key={s} className="choice">
-                  <input type="radio" name="stay" value={s} checked={stay === s} onChange={() => update("stay", String(s))} />
-                  <span>{t.form.stays[s]}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>{t.form.needs}</legend>
-            <div className="choices">
-              {shownNeeds.map((q) => (
-                <label key={q} className="choice">
-                  <input type="checkbox" value={q} checked={needs.includes(q)} data-testid={`need-${q}`}
-                    onChange={(e) => update("needs", QUESTIONS.filter((x) => (x === q ? e.target.checked : needs.includes(x))).join(","))} />
-                  <span>{t.needs[q]}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </>
-      )}
-    </div>
-  );
+  const modes = <ModeTabs t={t} mode={mode} onChange={update} />;
+  const rail = <TimeRail t={t} mode={mode} now={now} at={past ? null : at} stay={stay} visit={visit} onChange={update} />;
+  const pastNote = past ? <p className="notice" role="status" data-testid="at-past">{t.form.atPast}</p> : null;
 
   if (showResults) {
+    if (!spots.data && spots.status === "loading") return <ResultsSkeleton locale={locale} />;
     return (
       <Results
-        t={t} locale={locale} headingRef={headingRef} conditions={conditions} decision={decision} near={near} mode={mode} at={past ? null : at} past={past}
-        needs={mode === "mix" ? needs.filter((q) => q !== "calls") : mode === "meet" ? [] : needs} stay={stay} now={now}
+        t={t} locale={locale} headingRef={headingRef} controls={<>{modes}{rail}{pastNote}</>} decision={decision} near={near} mode={mode} at={past ? null : at}
+        needs={mode === "mix" ? needs.filter((q) => q !== "calls") : mode === "meet" ? [] : needs} onNeeds={update} stay={stay} now={now}
         data={spots.data} live={spots.live} status={spots.status} onChange={() => go(null)}
         batch={batch}
         onBatch={(n) => {
@@ -191,124 +142,42 @@ export function FinderView({ locale, search }: { locale: Locale; search: string 
     );
   }
 
-  const landmarks = spots.data?.landmarks ?? [];
-  const names = [...landmarks].sort((a, b) => (locale === "en" ? a.en.localeCompare(b.en) : a.zh.localeCompare(b.zh, INTL_LOCALE[locale])));
+  const zh = locale !== "en";
+  const names = [...(spots.data?.landmarks ?? [])].sort((a, b) => (zh ? a.zh.localeCompare(b.zh, INTL_LOCALE[locale]) : a.en.localeCompare(b.en)));
+  const choiceName = choice?.kind === "station" ? (zh ? choice.station.zh : choice.station.en) : choice?.kind === "district" ? districtName(choice.district, zh) : null;
   return (
     <div className="finder" data-testid="finder">
-      <div className="page-title">
+      <CityMap t={t} locale={locale} data={spots.data} mode={mode} near={choice} around={around} onPick={setPicked} />
+      <div className="finder__panel">
         <h1>{t.title}</h1>
-        <p className="lede">{t.lede}</p>
-      </div>
-      {conditions}
-      <section className="finder__where" aria-labelledby="where">
-        <h2 id="where">{t.form.where}</h2>
-        <button type="button" className="button button--primary button--big" onClick={locate} disabled={locating} data-testid="locate">
-          {locating ? t.form.locating : t.form.locate}
-        </button>
-        <p className="hint">{t.form.privacy}</p>
+        {modes}
+        {mode === "work" ? null : rail}
+        {pastNote}
+        <div className="finder__where">
+          {choiceName ? (
+            <button type="button" className="button button--primary button--big" onClick={() => go(picked)} data-testid="go">{t.form.go(choiceName)}</button>
+          ) : null}
+          <button type="button" className={choiceName ? "button" : "button button--primary button--big"} onClick={locate} disabled={locating} aria-busy={locating} data-testid="locate">
+            <Icon name="locate" />{locating ? t.form.locating : t.form.locate}
+          </button>
+          <label className="picker">
+            <span className="visually-hidden">{t.form.station}</span>
+            <select value={picked} data-testid="station" disabled={!names.length} onChange={(e) => { setProblem(null); setPicked(e.target.value); }}>
+              <option value="">{t.form.station}</option>
+              <optgroup label={t.form.stations}>{names.map((m) => <option key={m.id} value={m.id}>{zh ? m.zh : m.en}</option>)}</optgroup>
+              <optgroup label={t.form.districts}>{DISTRICTS.map((d) => <option key={d.id} value={d.id}>{districtName(d.id, zh)}</option>)}</optgroup>
+            </select>
+            <Icon name="more" />
+          </label>
+        </div>
+        <p role="status" className="visually-hidden" data-testid="around">{choiceName && around ? t.city.around(choiceName, around.seats.length, around.rooms.length, choice?.kind === "district") : ""}</p>
         <p role="status" className={problem ? "notice notice--warn" : "visually-hidden"} data-testid="locate-problem">{problem ? t.form[problem] : ""}</p>
         {nearId === "me" && !here && !problem && !locating ? <p className="notice" data-testid="location-gone">{t.form.gone}</p> : null}
         {spots.status === "error" ? (
-          <p className="notice notice--warn">
-            {t.results.error} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button>
-          </p>
+          <p className="notice notice--warn" role="alert">{t.results.error} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button></p>
         ) : null}
-        <div className="field finder__station">
-          <label htmlFor="station">{t.form.station}</label>
-          <div className="finder__pick">
-            <select id="station" value={station} data-testid="station" disabled={!names.length}
-              onPointerDown={() => { byKey.current = false; }} onKeyDown={(e) => { if (e.key !== "Tab") byKey.current = true; }}
-              onChange={(e) => (byKey.current || !e.target.value ? setStation(e.target.value) : go(e.target.value))}>
-              <option value="">{t.form.stationPick}</option>
-              {names.map((m) => <option key={m.id} value={m.id}>{locale === "en" ? m.en : m.zh}</option>)}
-            </select>
-            {station ? <button type="button" className="button button--primary" onClick={() => go(station)} data-testid="station-go">{t.form.stationGo}</button> : null}
-          </div>
-        </div>
-        <fieldset>
-          <legend>{t.form.district}</legend>
-          <div className="choices">
-            {DISTRICTS.map((d) => (
-              <button key={d.id} type="button" className="choice-button" onClick={() => go(d.id)} data-testid={`district-${d.id}`}>{districtName(d.id, locale !== "en")}</button>
-            ))}
-          </div>
-        </fieldset>
-      </section>
-    </div>
-  );
-}
-
-function Results({ t, locale, headingRef, conditions, decision, near, mode, at, past, needs, stay, now, data, live, status, batch, onBatch, onChange }: {
-  t: Copy; locale: Locale; headingRef: React.RefObject<HTMLHeadingElement | null>; conditions: React.ReactNode;
-  decision: Decision | null; near: Near | null; mode: Mode; at: string | null; past: boolean; needs: Question[]; stay: Stay; now: number; data: SpotsData | null; live: boolean;
-  status: "loading" | "error" | "ready"; batch: number; onBatch: (n: number) => void; onChange: () => void;
-}) {
-  const want = mode === "meet" ? [] : effectiveNeeds(needs, stay);
-  const options = decision?.options ?? null;
-  const shown = options?.slice(batch * RULES.picks, (batch + 1) * RULES.picks) ?? [];
-  const inDistrict = near?.kind === "district";
-  const heading = !near ? t.title
-    : near.kind === "me" ? t.results.heading.me
-    : near.kind === "station" ? t.results.heading.station(locale === "en" ? near.station.en : near.station.zh)
-    : t.results.heading.district(districtName(near.district, locale !== "en"));
-  const places = shown.map((o) => o.pick.spot);
-  const nothing = mode === "work" && live && shown.length > 0 && (want.length ? places.every((s) => confirmedNeeds(s, want) === 0) : !places.some(hasConfirmed));
-  const unknownHours = shown.filter((o) => o.kind !== "room" && o.kind !== "meet").map((o) => o.pick.open.state === "unknown");
-  const comma = locale === "en" ? ", " : "、";
-  const summary = [t.form.modes[mode], ...(mode !== "work" && at ? [at] : []), ...(mode === "meet" ? [] : [t.form.stays[stay], ...needs.map((q) => t.needs[q])])].join(comma);
-  const points = shown.flatMap((o, i) => optionPoints(o, batch * RULES.picks + i + 1));
-  return (
-    <div className="results" data-testid="results">
-      <div className="results__head">
-        <h1 ref={headingRef} tabIndex={-1}>{heading}</h1>
-        <button type="button" className="button button--quiet" onClick={onChange} data-testid="change-location">{t.results.change}</button>
+        <p className="hint">{t.form.privacy}</p>
       </div>
-      <details className="results__conditions" data-testid="conditions">
-        <summary>
-          <span>{summary}</span>
-          <span className="results__change">{t.results.edit}</span>
-        </summary>
-        {conditions}
-      </details>
-      {past ? <p className="notice" role="status">{t.form.atPast}</p> : null}
-      {status === "loading" && !options ? <p role="status">{t.results.loading}</p> : null}
-      {status === "error" ? (
-        <p className="notice notice--warn" role="alert">
-          {t.results.error} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button>
-        </p>
-      ) : null}
-      {status === "ready" && !live ? <p className="notice notice--warn" role="status" data-testid="live-down">{t.results.liveDown} <button type="button" className="button" onClick={reloadSpots}>{t.results.retry}</button></p> : null}
-      {options && !shown.length ? <p className="notice">{options.length ? t.results.end : t.results.empty}</p> : null}
-      {nothing ? (
-        <p className="notice" data-testid="none-confirmed">{places.some((s) => (want.length ? want : QUESTIONS).some((q) => s.facts[q])) ? t.results.noneMatch : want.length === 0 || batch > 0 ? t.results.noneConfirmedAny : inDistrict ? t.results.noneConfirmedDistrict : t.results.noneConfirmed}</p>
-      ) : null}
-      {live && decision && !decision.hasCalls && decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-calls">{t.results.noCalls}</p> : null}
-      {decision && !decision.hasRooms && batch === 0 ? <p className="notice" data-testid="no-rooms">{decision.roomsClosed ? t.results.roomsClosed : t.results.noRooms}</p> : null}
-      {near && data && shown.length ? (
-        <div className="results__body">
-          <div>
-            <ol className="picks" data-testid="picks" start={batch * RULES.picks + 1}>
-              {shown.map((o, i) => <OptionCard key={`${o.kind}-${o.pick.spot.id}`} t={t} locale={locale} option={o} n={batch * RULES.picks + i + 1} want={want} inDistrict={inDistrict} operators={data.operators} at={at} now={now} />)}
-            </ol>
-            {unknownHours.some(Boolean) ? <p className="notice" data-testid="hours-unknown">{unknownHours.every(Boolean) ? t.results.hoursUnknown : t.results.hoursSomeUnknown}</p> : null}
-            {shown.some((o) => o.kind === "split" || o.pick.spot.paid) ? <p className="notice" data-testid="paid-note">{t.paid.note}</p> : null}
-          </div>
-          <StreetMap locale={locale} start={inDistrict ? null : near.origin} center={near.origin} points={points} landmarks={data.landmarks}
-            lines={shown.flatMap((o) => (o.kind === "split" ? [[pos(o.pick.spot), pos(o.room.spot)] as [Origin, Origin]] : []))} />
-        </div>
-      ) : null}
-      {options ? (
-        <div className="results__more">
-          {options.length > (batch + 1) * RULES.picks ? (
-            <button type="button" className="button button--primary" onClick={() => onBatch(batch + 1)} data-testid="more">{t.results.more}</button>
-          ) : null}
-          {batch > 0 ? <button type="button" className="button button--quiet" onClick={() => onBatch(0)}>{t.results.restart}</button> : null}
-          <Link href={`/${locale}/how`}>{t.results.how}</Link>
-        </div>
-      ) : null}
-      <p className="hint">{t.results.source} <Link href={`/${locale}/sources`}>{t.place.sourceLink}</Link></p>
     </div>
   );
 }
-
-const pos = ({ lat, lon }: Origin): Origin => ({ lat, lon });

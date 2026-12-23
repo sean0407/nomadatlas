@@ -36,7 +36,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const lang = await localeOf(params);
   const t = getCopy(lang);
   return (
-    <html lang={HTML_LANG[lang]}>
+    <html lang={HTML_LANG[lang]} suppressHydrationWarning>
       <body>
         <a className="skip-link" href="#main">{t.nav.skip}</a>
         <SiteHeader locale={lang} />
@@ -45,6 +45,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           <div className="site-footer__inner">
             <p>{t.footer.beta}</p>
             <ul>
+              <li><Link href={`/${lang}/meeting-rooms`}>{t.rooms.link}</Link></li>
+              <li><Link href={`/${lang}/how`}>{t.nav.how}</Link></li>
               <li><Link href={`/${lang}/about`}>{t.nav.about}</Link></li>
               <li><Link href={`/${lang}/sources`}>{t.nav.sources}</Link></li>
               <li><Link href={`/${lang}/privacy`}>{t.nav.privacy}</Link></li>

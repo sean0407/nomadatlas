@@ -1,13 +1,17 @@
 "use client";
-// 現場回報：5 題在同一個畫面，知道的才答，一次送出。位置只要一次。
+// 適不適合工作：每一列是一項條件目前的狀態，在現場的人直接點「有」或「沒有」更新。知道的才答，一次送出，位置只要一次。
 import { useEffect, useRef, useState } from "react";
 import { getCopy } from "@/i18n";
 import type { Locale } from "@/i18n/locales";
 import { QUESTIONS, type Question } from "@/spots/config";
+import type { Facts } from "@/spots/trust";
 import { send } from "./api";
 import { countUse } from "./count";
+import { factDetail } from "./Fact";
+import { Icon } from "./Icon";
 import { askPosition, type Located } from "./position";
 import { markSpotsStale } from "./useSpots";
+import { YesNo, withAnswer } from "./YesNo";
 
 /** 位置放太久就重新問，免得走到下一家還用上一家的位置 */
 const FRESH = 60_000;
@@ -17,13 +21,15 @@ interface Props {
   spotId: string;
   /** 這個瀏覽器回答過，可以刪除 */
   answered: boolean;
+  /** 目前的狀態；快速回報頁不顯示 */
+  facts?: Facts;
   /** 快速回報頁已經有剛拿到的位置，不必再問一次 */
   position?: Located | null;
   /** has：這個瀏覽器在這裡還有沒有回答 */
   onSaved: (has: boolean) => void;
 }
 
-export function Answers({ locale, spotId, answered, position, onSaved }: Props) {
+export function Answers({ locale, spotId, answered, facts, position, onSaved }: Props) {
   const t = getCopy(locale);
   const [answers, setAnswers] = useState<Partial<Record<Question, boolean>>>({});
   const [busy, setBusy] = useState(false);
@@ -37,7 +43,6 @@ export function Answers({ locale, spotId, answered, position, onSaved }: Props) 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!Object.keys(answers).length) return setMessage({ ok: false, text: t.ask.needOne });
     setBusy(true);
     setMessage(null);
     let at = position && Date.now() - position.at < FRESH ? position.value : null;
@@ -65,33 +70,34 @@ export function Answers({ locale, spotId, answered, position, onSaved }: Props) 
     onSaved(false);
   };
 
+  const count = Object.keys(answers).length;
   return (
     <form className="answers" onSubmit={submit} data-testid="answers">
       <fieldset className="answers__list" disabled={busy}>
-        {QUESTIONS.map((q) => (
-          <fieldset key={q} className="answers__q">
-            <legend>{t.ask.q[q]}</legend>
-            <div className="choices">
-              {([[true, t.answers[q].yes], [false, t.answers[q].no], [undefined, t.ask.notSure]] as const).map(([v, label]) => (
-                <label key={String(v)} className="choice">
-                  <input type="radio" name={`q-${q}`} checked={answers[q] === v} data-testid={`${q}-${v === undefined ? "skip" : v ? "yes" : "no"}`}
-                    onChange={() => setAnswers((now) => { const next = { ...now }; if (v === undefined) delete next[q]; else next[q] = v; return next; })} />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
+        {QUESTIONS.map((q) => {
+          const f = facts?.[q];
+          const status = f?.status ?? "none";
+          return (
+            <fieldset key={q} className="qrow" {...(facts ? { "data-testid": `fact-${q}`, "data-status": status, "data-answer": f ? String(f.answer) : undefined } : {})}>
+              <legend className="visually-hidden">{t.ask.q[q]}</legend>
+              <span className="qrow__icon"><Icon name={q} /></span>
+              <span className="qrow__text">
+                <strong>{f && f.answer !== null ? (f.answer ? t.answers[q].yes : t.answers[q].no) : t.topic[q]}</strong>
+                {facts ? <span>{f ? factDetail(t, f, locale) : t.status.none}</span> : null}
+              </span>
+              <YesNo t={t} question={q} id="" value={answers[q]} onChange={(v) => setAnswers((now) => withAnswer(now, q, v))} />
+            </fieldset>
+          );
+        })}
       </fieldset>
-      <p className="hint">{t.ask.privacy}</p>
-      <button className="button button--primary" disabled={busy} data-testid="answers-submit">{busy ? t.ask.sending : t.ask.submit}</button>
-      <p ref={status} tabIndex={-1} role="status" className={message && !message.ok ? "notice notice--warn" : "answers__status"} data-testid="answers-status">{message?.text}</p>
-      {answered ? (
-        <p className="answers__yours">
-          <span className="hint">{t.ask.yours}</span>
-          <button type="button" className="button button--quiet" disabled={busy} onClick={remove} data-testid="answers-remove">{t.ask.remove}</button>
-        </p>
+      {count ? (
+        <div className="answers__send">
+          <button className="button button--primary button--big" disabled={busy} aria-busy={busy} data-testid="answers-submit">{busy ? t.ask.sending : t.ask.submit(count)}</button>
+          <p className="hint">{t.ask.privacy}</p>
+        </div>
       ) : null}
+      <p ref={status} tabIndex={-1} role="status" className={!message ? "answers__status" : message.ok ? "notice notice--ok" : "notice notice--warn"} data-testid="answers-status">{message?.text}</p>
+      {answered ? <button type="button" className="link-button" disabled={busy} onClick={remove} data-testid="answers-remove">{t.ask.remove}</button> : null}
     </form>
   );
 }

@@ -23,7 +23,7 @@ export default async function HowPage({ params }: PageProps<"/[lang]/how">) {
     ["none", t.how.none],
   ] as const;
   return (
-    <main className="page page--narrow spots how">
+    <main className="page page--narrow how">
       <div className="page-title">
         <h1>{t.how.title}</h1>
         <p className="lede">{t.how.lede}</p>

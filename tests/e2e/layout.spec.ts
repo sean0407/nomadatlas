@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { createInvite } from "../../src/server/introducers";
-import { DB_URL, LONG_NAME, noOverflow, S, spotId, taipeiTime, url } from "./data";
+import { DB_URL, LONG_NAME, noOverflow, openPick, S, spotId, taipeiTime, url } from "./data";
 
 const SHOTS = "screenshots";
 const sql = postgres(DB_URL, { max: 1, onnotice: () => {} });
@@ -21,7 +21,7 @@ const SIZES = [
 async function check(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
   await noOverflow(page);
-  // 有文字的區塊不可以被擠成一行一兩個字；可以按的東西至少 24×24
+  // 有文字的區塊不可以被擠成一行一兩個字；可以按的東西至少 24×24，主要的選項至少 44 高
   const bad = await page.evaluate(() => {
     const out: string[] = [];
     const main = document.querySelector("main")!;
@@ -33,9 +33,9 @@ async function check(page: Page, name: string) {
       if (text.length > 6 && r.width < size * 4 && r.height > size * 4) out.push(`擠扁：${text.slice(0, 20)}（${Math.round(r.width)}×${Math.round(r.height)}）`);
       if (r.right > innerWidth + 0.5 || r.left < -0.5) out.push(`超出畫面：${text.slice(0, 20)}`);
     }
-    for (const el of main.querySelectorAll<HTMLElement>("button, select, summary, .button, .choice span, .near__item")) {
+    for (const el of main.querySelectorAll<HTMLElement>("button, select, summary, .button, .near__item, .choice span, .chip > span, .mode > span, .need > span, .yesno label > span")) {
       const r = el.getBoundingClientRect();
-      if (r.width && (r.width < 24 || r.height < 24)) out.push(`太小：${el.textContent!.slice(0, 20)}`);
+      if (r.width && (r.width < 24 || r.height < (el.matches(".button, select, span") ? 44 : 24))) out.push(`太小：${el.textContent!.slice(0, 20)}`);
     }
     return out;
   });
@@ -82,11 +82,13 @@ test.describe("版面、無障礙與截圖", () => {
       await page.goto(L);
       await expect(page.getByTestId("station")).toBeEnabled();
       await check(page, id("find"));
+      await page.getByTestId("station").selectOption("mrt-zhongxiao-fuxing");
+      await check(page, id("find-picked"));
       await page.goto(`${L}?near=zhongzheng&needs=outlets,wifi,quiet,calls,long_stay&stay=240`);
       await expect(page.getByTestId("pick")).toHaveCount(3);
       await map(page);
       await check(page, id("results"));
-      await page.getByTestId("conditions").locator("summary").click();
+      await openPick(page, 1);
       await check(page, id("results-open"));
       await page.goto(`${L}?near=daan&needs=outlets`);
       await expect(page.getByTestId("pick")).toHaveCount(3);
@@ -113,12 +115,13 @@ test.describe("版面、無障礙與截圖", () => {
       await check(page, id("report"));
       await page.getByTestId("search-results").getByRole("button").first().click();
       await check(page, id("report-answers"));
-      for (const p of ["about", "privacy", "terms", "sources"]) {
+      for (const p of ["meeting-rooms", "about", "privacy", "terms", "sources"]) {
         await page.goto(`${L}/${p}`);
         await check(page, id(p));
       }
       await page.goto(url(S.long, s.lang));
       await expect(page.getByTestId("introduction")).toHaveCount(6);
+      await page.getByTestId("quiet-yes").check();
       await check(page, id("place"));
       await page.goto(url(S.none, s.lang));
       await expect(page.getByTestId("introductions")).toBeVisible();
@@ -171,7 +174,7 @@ test.describe("版面、無障礙與截圖", () => {
 
 test.describe("鍵盤", () => {
   test.skip(({ isMobile }) => isMobile, "手機沒有實體鍵盤");
-  test("只用鍵盤：選條件 → 選行政區 → 看到 3 個推薦 → 開地點頁 → 回報", async ({ page }) => {
+  test("只用鍵盤：選行政區 → 看到 3 個推薦 → 選條件 → 展開 → 開地點頁 → 回報", async ({ page }) => {
     const tabTo = async (testId: string) => {
       const target = page.getByTestId(testId).first();
       for (let i = 0; i < 60; i++) {
@@ -182,18 +185,30 @@ test.describe("鍵盤", () => {
     };
     await page.goto("/en");
     await expect(page.getByTestId("station")).toBeEnabled();
-    await tabTo("need-outlets");
-    await page.keyboard.press("Space");
-    await expect(page.getByTestId("need-outlets")).toBeChecked();
-    await tabTo("district-daan");
-    const outline = await page.getByTestId("district-daan").evaluate((el) => getComputedStyle(el).outlineStyle);
+    await tabTo("station");
+    await page.getByTestId("station").selectOption("daan");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
+    await tabTo("go");
+    const outline = await page.getByTestId("go").evaluate((el) => getComputedStyle(el).outlineStyle);
     expect(outline, "看得到焦點框").not.toBe("none");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("pick")).toHaveCount(3);
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await tabTo("need-outlets");
+    await page.keyboard.press("Space");
+    await expect(page.getByTestId("need-outlets")).toBeChecked();
     await tabTo("pick");
     await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pick").first()).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Enter");
+    await tabTo("see");
+    await page.keyboard.press("Enter");
     await expect(page.getByTestId("spot-name")).toBeVisible();
+    // 不真的寫入，才不會影響別的測試看到的地點
+    await page.route("**/reports", (r) => r.abort());
+    await tabTo("wifi-yes");
+    await page.keyboard.press("Space");
     await tabTo("answers-submit");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("answers-status")).toBeFocused();

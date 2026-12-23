@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { runAdmin } from "../../src/server/admin";
 import { createInvite } from "../../src/server/introducers";
-import { HERE, own, pickIds, S, spotId, url, visitor, DB_URL } from "./data";
+import { HERE, near, openPick, own, pickIds, S, spotId, url, visitor, DB_URL } from "./data";
 
 // 同一個 worker 可能分好幾次跑這個檔案，所以每次重新連線
 let sql: postgres.Sql;
@@ -70,7 +70,7 @@ test("定位途中改選行政區：晚到的定位不會把畫面切走", async
     };
   }, HERE);
   await page.getByTestId("locate").click();
-  await page.getByTestId("district-daan").click();
+  await near(page, "daan");
   await expect(page.getByTestId("pick")).toHaveCount(3);
   await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
   await page.waitForTimeout(300);
@@ -100,7 +100,7 @@ test("已確認「沒有」時，摘要不說「還沒有人確認」", async ({
   });
   await page.goto("/zh-tw?near=daan&needs=outlets");
   await expect(page.getByTestId("fact-outlets").first()).toContainText("沒有插座");
-  await expect(page.getByTestId("none-confirmed")).toHaveText("這幾個地方，都還沒有人在現場確認符合你要的條件。");
+  await expect(page.getByTestId("none-confirmed")).toHaveText("還沒有人在現場確認這幾個地方符合你要的條件。 當第一個回報的人");
   await ctx.close();
 });
 
@@ -117,8 +117,9 @@ test("推薦卡片標明營業時間是介紹者提供的", async ({ browser }, 
   await page.goto("/en?near=daan&needs=outlets");
   await expect.poll(async () => (await pickIds(page))[0]).toBe(S.confirmed);
   await expect(page.getByTestId("hours-from")).toHaveText("From an introducer");
-  // 只有部分地點不知道時，不能說全部都沒有人確認
-  await expect(page.getByTestId("hours-unknown")).toContainText("If a place has no opening hours here");
+  // 只有不知道的那幾個才說還沒有人確認
+  await expect(page.getByTestId("hours-unknown")).toHaveCount(0);
+  await expect((await openPick(page, 1)).getByTestId("hours-unknown")).toBeVisible();
   await ctx.close();
 });
 
@@ -130,7 +131,8 @@ test("瀏覽器不能存資料：兩個地點都還在，並說明關掉分頁�
   const page = await ctx.newPage();
   await page.goto(`/en?near=daan`);
   for (const i of [0, 1]) {
-    await page.getByTestId("pick").nth(i).getByRole("heading").getByRole("link").click();
+    await (await openPick(page, i)).getByTestId("see").click();
+    await expect(page.getByTestId("spot-name").filter({ visible: true })).toBeVisible();
     // 前一頁會留在背景（隱藏），只按看得到的那一個
     await page.getByTestId("save").filter({ visible: true }).click();
     await page.goBack();
@@ -233,7 +235,7 @@ test("用鍵盤瀏覽車站不會馬上跳走，按按鈕才前往", async ({ pa
   await page.keyboard.press("z"); // 用字母跳到車站，不會送出
   await station.selectOption({ index: 2 });
   await expect(page.getByTestId("results")).toHaveCount(0);
-  await page.getByTestId("station-go").click();
+  await page.getByTestId("go").click();
   await expect(page.getByTestId("results")).toBeVisible();
 });
 

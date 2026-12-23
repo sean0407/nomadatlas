@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { freeze, HERE, noOverflow, pickIds, S, spotId, taipeiTime, url, visitor } from "./data";
+import { freeze, HERE, near, noOverflow, openPick, pickIds, S, spotId, taipeiTime, url, visitor } from "./data";
 
 test.describe("坐下來工作", () => {
   test("同意定位：2 次點擊看到 3 個推薦與理由，已確認的排前面；位置不送出", async ({ browser }, info) => {
@@ -8,14 +8,14 @@ test.describe("坐下來工作", () => {
     const sent: string[] = [];
     page.on("request", (r) => sent.push(`${r.url()} ${r.postData() ?? ""}`));
     await page.goto("/en");
-    await page.getByTestId("need-outlets").check(); // 1
-    await page.getByTestId("locate").click(); // 2
+    await page.getByTestId("locate").click(); // 1
     await expect(page.getByTestId("pick")).toHaveCount(3);
-    expect(await pickIds(page)).toEqual([S.confirmed, S.mentioned, S.stale]);
-    await expect(page.getByTestId("why").nth(0)).toHaveText("What you need is confirmed here");
-    await expect(page.getByTestId("why").nth(1)).toContainText("isn’t confirmed on site");
-    await expect(page.getByTestId("pick").nth(0)).toContainText("estimate");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await page.getByTestId("need-outlets").check(); // 2
+    await expect.poll(() => pickIds(page)).toEqual([S.confirmed, S.mentioned, S.stale]);
+    await expect(page.getByTestId("why").nth(0)).toHaveText("What you need is confirmed");
+    await expect(page.getByTestId("why").nth(1)).toContainText("not confirmed on site");
+    await expect(page.getByTestId("pick").nth(0)).toContainText(/~\d+ min walk/);
     await expect(page.getByTestId("street-map")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
     expect(sent.filter((s) => /25\.04|121\.54/.test(s)), "座標不可出現在任何請求").toEqual([]);
     expect(sent.filter((s) => !s.startsWith(info.project.use.baseURL!) && !/^(?:blob|data):/.test(s)), "不連到別的網站").toEqual([]);
@@ -32,10 +32,9 @@ test.describe("坐下來工作", () => {
     await page.evaluate(() => {
       navigator.geolocation.getCurrentPosition = (_ok, fail) => fail!({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: "" } as GeolocationPositionError);
     });
-    await page.getByTestId("need-outlets").check(); // 1
-    await page.getByTestId("locate").click(); // 2
+    await page.getByTestId("locate").click(); // 1
     await expect(page.getByTestId("locate-problem")).toContainText("didn’t share a location");
-    await page.getByTestId("district-daan").click(); // 3
+    await near(page, "daan"); // 2、3
     await expect(page.getByTestId("pick")).toHaveCount(3);
     await expect(page.getByTestId("why").first()).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("In Da’an District");
@@ -45,7 +44,7 @@ test.describe("坐下來工作", () => {
   test("捷運站附近、換一批、改條件、上一頁、換語言都可用", async ({ page }) => {
     await page.goto("/en");
     await expect(page.getByTestId("station")).toBeEnabled();
-    await page.getByTestId("station").selectOption({ label: "Zhongxiao Fuxing" });
+    await near(page, { label: "Zhongxiao Fuxing" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Near Zhongxiao Fuxing station");
     await expect(page.getByTestId("pick")).toHaveCount(3);
     const first = await pickIds(page);
@@ -54,7 +53,6 @@ test.describe("坐下來工作", () => {
     await expect.poll(() => pickIds(page)).not.toEqual(first);
     await page.goBack();
     await expect.poll(() => pickIds(page)).toEqual(first);
-    await page.getByTestId("conditions").locator("summary").click();
     await page.getByTestId("need-outlets").check();
     await expect.poll(async () => (await pickIds(page))[0]).toBe(S.confirmed);
     await page.reload();
@@ -74,7 +72,7 @@ test.describe("坐下來工作", () => {
     await expect(page.getByTestId("station")).toBeEnabled();
     await page.getByTestId("locate").click();
     await expect(page.getByTestId("locate-problem")).toContainText("你好像不在台北");
-    await page.getByTestId("district-zhongshan").click();
+    await near(page, "zhongshan");
     await expect(page.getByTestId("pick")).toHaveCount(3);
     await page.goto("/zh-tw?near=daan&needs=long_stay");
     await expect(page.getByTestId("none-confirmed")).toContainText("還沒有人");
@@ -82,11 +80,35 @@ test.describe("坐下來工作", () => {
     await ctx.close();
   });
 
-  test("沒有人確認的條件合成一行，不重複列出", async ({ page }) => {
+  test("條件用圖示列出：要的排前面，還沒有人確認的寫未確認", async ({ page }) => {
     await page.goto("/zh-tw?near=daan&needs=outlets,wifi,quiet");
     const card = page.getByTestId("pick").first();
-    await expect(card.getByTestId("fact-outlets")).toBeVisible();
-    await expect(card.getByTestId("unknown")).toHaveText("還沒有人確認：安靜程度");
+    await expect(card.getByTestId("fact-outlets")).toHaveAttribute("data-status", "confirmed");
+    await expect(card.getByTestId("fact-quiet")).toHaveText("安靜未確認");
+    expect(await card.locator("[data-testid^=fact-]").evaluateAll((e) => e.map((x) => x.getAttribute("data-want")))).toEqual(["true", "true", "true", "false", "false"]);
+  });
+
+  test("點首頁的地圖選地方；卡片和街道圖互相連動", async ({ page }) => {
+    await page.goto("/zh-tw");
+    await expect(page.getByTestId("station")).toBeEnabled();
+    const box = (await page.getByTestId("city").boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.55);
+    await expect(page.getByTestId("station")).not.toHaveValue("");
+    await expect(page.getByTestId("around")).toContainText("走路 10 分鐘內");
+    await page.getByTestId("go").click();
+    await expect(page.getByTestId("pick").first()).toBeVisible();
+    await page.goto("/zh-tw?near=mrt-zhongxiao-fuxing");
+    await expect(page.getByTestId("street-map")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+    const marks = page.locator("button.map-mark");
+    await expect(marks).toHaveCount(3);
+    await expect(page.locator("button.map-mark[data-active]")).toHaveText("1");
+    // 鍵盤也能按標記（測試地點靠得很近，滑鼠可能按到旁邊的標記）
+    await page.getByRole("button", { name: "打開第 3 個選擇" }).press("Enter");
+    await expect(page.getByTestId("pick").nth(2)).toHaveAttribute("data-open", "true");
+    await expect(page.locator("[data-testid=pick][data-open=true]")).toHaveCount(1);
+    await openPick(page, 1);
+    await expect(page.locator("button.map-mark[data-active]")).toHaveText("2");
+    await expect(page.getByTestId("pick").nth(1).getByTestId("go-there")).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=25\.\d+,121\.\d+&travelmode=walking$/);
   });
 });
 
@@ -105,15 +127,16 @@ test.describe("工作中間要開會", () => {
     await expect(picks).toHaveCount(3);
     expect(await picks.evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")))).toEqual(["one", "split", "room"]);
     expect((await pickIds(page))[0]).toBe(S.callable);
-    const split = picks.nth(1);
+    await expect(picks.nth(1).getByTestId("cost")).toHaveText("Meeting room is paid");
+    const split = await openPick(page, 1);
     await expect(split.getByTestId("then")).toContainText("Fictional Huts Daan");
     const leave = /(\d\d):(\d\d)/.exec((await split.getByTestId("leave").textContent())!)!;
     const gap = (Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) - Number(leave[1]) * 60 - Number(leave[2]) + 1440) % 1440;
     expect(gap, "比會議早 10 分鐘以上，加上走路").toBeGreaterThan(10);
     expect(gap).toBeLessThan(35);
     await expect(split.getByTestId("cost").last()).toHaveText(/book/i);
+    await openPick(page, 2);
     await expect(picks.nth(2).getByTestId("book")).toHaveAttribute("href", "https://example.com/book");
-    await expect(page.getByTestId("paid-note")).toBeVisible();
     await noOverflow(page);
     // 會議時間只在網址與瀏覽器裡，不送給伺服器的 API
     expect(sent.filter((s) => s.includes("/api/") && s.includes(at))).toEqual([]);
@@ -137,6 +160,23 @@ test.describe("工作中間要開會", () => {
     await page.goto("/en?mode=meet&at=17:00");
     await expect(page.getByTestId("at")).toHaveValue("17:00");
     await expect(page.getByTestId("at-past")).toHaveCount(0);
+  });
+
+  test("拉時間軸和打時間是同一個設定", async ({ page }) => {
+    await freeze(page, "12:00");
+    await page.goto("/en?mode=mix&at=15:00&near=daan");
+    const rail = page.getByTestId("at-rail");
+    await expect(rail).toHaveAttribute("aria-valuetext", "15:00");
+    await rail.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("at")).toHaveValue("15:15");
+    await expect.poll(() => page.url()).toContain("at=15%3A15");
+    await page.getByTestId("at").fill("16:00");
+    await expect(rail).toHaveAttribute("aria-valuetext", "16:00");
+    await page.getByTestId("mode-work").check();
+    await page.getByTestId("stay").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("stay")).toHaveAttribute("aria-valuetext", "Half a day");
   });
 });
 

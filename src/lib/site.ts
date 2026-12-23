@@ -18,4 +18,4 @@ export function alternates(locale: Locale, path = "") {
 }
 
 /** 給搜尋引擎的頁面；其他頁面（個人清單、介紹者、分享清單）都不收錄 */
-export const INDEXED_PATHS = ["", "/how", "/about", "/sources", "/privacy", "/terms"] as const;
+export const INDEXED_PATHS = ["", "/meeting-rooms", "/how", "/about", "/sources", "/privacy", "/terms"] as const;

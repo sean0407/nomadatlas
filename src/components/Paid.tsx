@@ -6,6 +6,7 @@ import { dayOf, type OpenState } from "@/spots/hours";
 import type { Operator } from "@/spots/places";
 import type { SpotLite } from "@/spots/types";
 import { countUse } from "./count";
+import { Icon } from "./Icon";
 
 export const spotName = (s: SpotLite, locale: Locale) => (locale === "en" ? s.nameEn ?? s.name : s.name);
 
@@ -22,11 +23,9 @@ export function PaidInfo({ t, locale, spot, operator, open, when }: { t: Copy; l
   return (
     <div className="paid" data-testid="paid" data-operator={paid.operator}>
       {facts.length ? <ul className="paid__facts">{facts.map((x) => <li key={x}>{x}</li>)}</ul> : null}
-      <p>
-        <a className="button" href={operator.url} target="_blank" rel="noopener noreferrer" onClick={() => countUse(`book_${paid.operator}`)} data-testid="book">
-          {operator.how === "online" ? t.paid.goBook(name) : t.paid.contact(name)}
-        </a>
-      </p>
+      <a className="button button--primary" href={operator.url} target="_blank" rel="noopener noreferrer" onClick={() => countUse(`book_${paid.operator}`)} data-testid="book">
+        {operator.how === "online" ? t.paid.goBook(name) : t.paid.contact(name)}<Icon name="out" size={16} />
+      </a>
       <p className="hint">{t.paid.checked(absoluteDate(operator.checked, locale))}</p>
     </div>
   );

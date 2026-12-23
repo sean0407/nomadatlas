@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>NomadAtlas 元件總覽</title>
+<link rel="stylesheet" href="../src/app/globals.css"><link rel="stylesheet" href="../src/app/spots.css">
+<style>.demo{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.demo>*{max-width:100%}section{display:grid;gap:12px;margin-bottom:32px}body{padding-bottom:0}</style>
+</head>
+<body>
+<!-- 開發用：一次看到全部共用元件與狀態。改 globals.css 或 spots.css 後打開看一次。內容都是虛構的。 -->
+<main class="page">
+<h1>元件總覽</h1>
+<section><h2>按鈕</h2><div class="demo">
+<button class="button button--primary button--big">主要（大）</button><button class="button button--primary">主要</button><button class="button">一般</button><button class="button button--quiet">安靜</button><button class="button button--danger">刪除</button><button class="button" disabled>不能按</button><button class="button button--primary" aria-busy="true" disabled>處理中</button><button class="button save" aria-pressed="false">儲存</button><button class="button save" aria-pressed="true">已儲存</button><button class="link-button">連結按鈕</button>
+</div></section>
+<section><h2>選項</h2>
+<div class="modes" style="max-width:400px"><label class="mode"><input type="radio" name="m" checked><span><span class="shape"><i class="dot"></i></span>工作</span></label><label class="mode"><input type="radio" name="m"><span><span class="shape"><i class="dot"></i><i class="walk"></i><i class="square"></i></span>工作＋開會</span></label><label class="mode"><input type="radio" name="m"><span><span class="shape"><i class="square"></i></span>開會</span></label></div>
+<div class="chips"><label class="chip"><input type="radio" name="c" checked><span>全部 <small>36</small></span></label><label class="chip"><input type="radio" name="c"><span>大安區 <small>12</small></span></label></div>
+<div class="demo"><span class="yesno"><label><input type="checkbox" checked><span>有</span></label><label><input type="checkbox"><span>沒有</span></label></span><span class="yesno"><label><input type="checkbox"><span>有</span></label><label><input type="checkbox" checked><span>沒有</span></label></span></div>
+<div class="rail" style="max-width:400px"><span class="rail__label">待多久</span><input type="range" min="0" max="2" value="1" style="--fill:.5" aria-label="待多久"><output class="rail__value"><strong>2 小時</strong><span>到 14:00</span></output></div>
+<div class="rail rail--meet" data-set="true" style="max-width:400px"><label class="rail__label" for="t">幾點開會</label><input type="range" value="30" style="--fill:.3" aria-label="幾點開會"><span class="rail__value"><input id="t" class="input" type="time" value="15:00"></span></div>
+</section>
+<section><h2>欄位</h2><div class="stack" style="max-width:400px"><div class="field"><label for="a">清單名稱</label><input id="a" placeholder="我常去工作的地方"><p class="hint">最多 40 個字。</p></div><div class="field"><label for="b">不能改</label><input id="b" value="送出中" disabled></div></div></section>
+<section><h2>提示與標籤</h2><p class="notice">一般說明</p><p class="notice notice--warn">要注意的事 <button class="button">再試一次</button></p><p class="notice notice--ok">已經存好</p><div class="demo"><span class="tag">不用預訂</span><span class="tag tag--paid">付費，先預訂</span></div><div class="empty"><p>空白畫面：說明加上一個動作</p><button class="button button--primary">找地方</button></div></section>
+<section><h2>可信度</h2><ul class="fact-grid" style="max-width:480px">
+<li data-status="confirmed" data-answer="true"><span class="fact-grid__icon">✓</span><strong>有插座</strong><span>已確認</span></li><li data-status="mentioned" data-answer="true"><span class="fact-grid__icon">✓</span><strong>有 Wi-Fi</strong><span>有人提到</span></li><li data-status="stale" data-answer="true"><span class="fact-grid__icon">✓</span><strong>安靜</strong><span>較舊</span></li><li data-status="confirmed" data-answer="false"><span class="fact-grid__icon">✓</span><strong>不適合開視訊</strong><span>已確認</span></li><li data-status="none"><span class="fact-grid__icon">✓</span><strong>久坐</strong><span>未確認</span></li></ul></section>
+<section><h2>時間軸</h2><ol class="route" style="max-width:480px"><li class="route__work"><i class="dot"></i><strong>12:00</strong></li><li class="route__walk"><strong>14:48 前出發</strong><span>走路約 2 分鐘</span></li><li class="route__meet"><i class="square"></i><strong>15:00</strong></li></ol></section>
+<section><h2>載入中</h2><div class="skeleton skeleton--rail"></div><div class="skeleton skeleton--row"></div></section>
+</main>
+</body>
+</html>

@@ -52,7 +52,7 @@ function style(locale: Locale, landmarks: Landmark[], lines: [Origin, Origin][])
       walks: { type: "geojson", data: { type: "FeatureCollection", features: lines.map(([a, b]) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[a.lon, a.lat], [b.lon, b.lat]] }, properties: {} })) } },
     },
     layers: [
-      { id: "land", type: "background", paint: { "background-color": "#eef2f0" } },
+      { id: "land", type: "background", paint: { "background-color": "#e4ecea" } },
       { id: "green", type: "fill", source: "street", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["park", "garden", "forest", "wood", "grass", "nature_reserve", "playground", "recreation_ground"]]], paint: { "fill-color": "#d9e6d8" } },
       { id: "water", type: "fill", source: "street", "source-layer": "water", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#c3dae3" } },
       road("rail", ["rail"], "#b3bfc3", 1.2, 12),
@@ -78,13 +78,26 @@ interface Props {
   /** 從工作地點走去會議室 */
   lines: [Origin, Origin][];
   landmarks: Landmark[];
+  /** 目前展開或滑過的選擇，標記會放大 */
+  active?: readonly string[];
+  /** 點標記時展開對應的選擇；沒給時標記不能點 */
+  onPick?: (id: string) => void;
 }
 
-export function StreetMap({ locale, start, center, points: all, lines, landmarks }: Props) {
+export function StreetMap({ locale, start, center, points: all, lines, landmarks, active = [], onPick }: Props) {
   const t = getCopy(locale);
   const points = mergePoints(all, locale === "en" ? ", " : "、");
   const box = useRef<HTMLDivElement>(null);
+  const marks = useRef(new Map<string, HTMLElement>());
+  // 標記只在地圖重建時產生，按下時要用最新的處理方式
+  const pick = useRef(onPick);
+  useEffect(() => { pick.current = onPick; });
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [drawn, setDrawn] = useState(0);
+  const activeKey = active.join();
+  useEffect(() => {
+    for (const [id, e] of marks.current) e.toggleAttribute("data-active", activeKey.split(",").includes(id));
+  }, [activeKey, drawn]);
   // 內容一樣就不重建地圖（父層每 30 秒會重新計算一次）
   const key = JSON.stringify([locale, start, points, lines]);
 
@@ -100,7 +113,7 @@ export function StreetMap({ locale, start, center, points: all, lines, landmarks
       const touch = window.matchMedia("(pointer: coarse)").matches;
       const bounds = new m.LngLatBounds();
       for (const p of [...points, ...(start ? [start] : [])]) bounds.extend([p.lon, p.lat]);
-      const view = { padding: 46, maxZoom: 16 };
+      const view = { padding: { top: 44, bottom: 44, left: 58, right: 58 }, maxZoom: 16 };
       map = new m.Map({
         container: box.current, style: style(locale, landmarks, lines), bounds, fitBoundsOptions: view, minZoom: 10, maxZoom: 18,
         maxBounds: [[121.35, 24.86], [121.77, 25.31]], attributionControl: false, dragRotate: false, pitchWithRotate: false,
@@ -119,20 +132,32 @@ export function StreetMap({ locale, start, center, points: all, lines, landmarks
       watch.observe(box.current);
       map.addControl(new m.NavigationControl({ showCompass: false }), "top-right");
       if (start) {
-        const e = document.createElement("div");
-        e.className = "map-start";
-        e.textContent = t.map.start;
-        new m.Marker({ element: e, anchor: "bottom", offset: [0, -8] }).setLngLat([start.lon, start.lat]).addTo(map);
+        // 從捷運站出發時，地圖上已經有站名
+        if (!landmarks.some((l) => l.lat === start.lat && l.lon === start.lon)) {
+          const e = document.createElement("div");
+          e.className = "map-start";
+          e.textContent = t.map.start;
+          new m.Marker({ element: e, anchor: "bottom", offset: [0, -8] }).setLngLat([start.lon, start.lat]).addTo(map);
+        }
         const dot = document.createElement("div");
         dot.className = "map-dot";
         new m.Marker({ element: dot }).setLngLat([start.lon, start.lat]).addTo(map);
       }
+      const found = new Map<string, HTMLElement>();
       for (const p of points) {
-        const e = document.createElement("div");
+        const e = document.createElement(onPick ? "button" : "div");
         e.className = p.room ? "map-mark map-mark--room" : "map-mark";
         e.textContent = String(p.n);
+        if (onPick) {
+          e.setAttribute("type", "button");
+          e.setAttribute("aria-label", t.map.open(String(p.n)));
+          e.addEventListener("click", (x) => { x.stopPropagation(); pick.current?.(p.id); });
+        }
+        found.set(p.id, e);
         new m.Marker({ element: e }).setLngLat([p.lon, p.lat]).addTo(map);
       }
+      marks.current = found;
+      setDrawn((x) => x + 1);
       let errors = 0;
       map.on("error", () => { errors++; });
       // 圖磚大多載入失敗時，只剩底色的地圖沒有用處
@@ -157,10 +182,7 @@ export function StreetMap({ locale, start, center, points: all, lines, landmarks
   return (
     <figure className="street-map" data-testid="street-map" data-status={status}>
       <div ref={box} className="street-map__box" />
-      <figcaption className="hint">
-        {points.some((p) => p.room) && points.some((p) => !p.room) ? <span>{t.map.legend} </span> : null}
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{t.map.credit}</a>
-      </figcaption>
+      <figcaption><a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{t.map.credit}</a></figcaption>
     </figure>
   );
 }

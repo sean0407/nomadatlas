@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/report">):
 export default async function ReportPage({ params }: PageProps<"/[lang]/report">) {
   const lang = await localeOf(params);
   return (
-    <main className="page page--narrow spots stacked">
+    <main className="page page--narrow stacked">
       <QuickReport locale={lang} />
     </main>
   );
